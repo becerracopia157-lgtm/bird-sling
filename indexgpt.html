@@ -123,6 +123,14 @@ button:focus-visible, select:focus-visible {
 .bird-dot.black { background: #333842; }
 .bird-dot.used { opacity: .18; }
 
+@media (max-width: 470px) {
+    #hud { gap: 3px; }
+    #hud .hud-stat { min-width: 0; }
+    #hud .icon-button { min-width: 32px; padding: 2px; }
+    #birdInventory { gap: 2px; }
+    #birdInventory .bird-dot { width: 12px; height: 12px; }
+}
+
 .icon-button {
     min-width: 43px;
     min-height: 39px;
@@ -446,6 +454,7 @@ h2 {
                 <span class="hud-value" id="pigsValue">0</span>
             </div>
 
+            <button id="muteBtn" class="icon-button">🔊</button>
             <button id="pauseBtn" class="icon-button">Ⅱ</button>
         </div>
 
@@ -871,6 +880,7 @@ function resetProgress() {
 /* ======================== AUDIO ========================== */
 
 const audio = {
+    muted: false,
     context: null,
     fxBus: null,
     musicBus: null,
@@ -928,11 +938,11 @@ function applyAudioSettings() {
     const now = audio.context.currentTime;
 
     audio.fxBus.gain.setTargetAtTime(
-        settings.sound ? 0.65 : 0, now, 0.015
+        !audio.muted && settings.sound ? 0.65 : 0, now, 0.015
     );
 
     audio.musicBus.gain.setTargetAtTime(
-        settings.music ? 0.13 : 0, now, 0.035
+        !audio.muted && settings.music ? 0.13 : 0, now, 0.035
     );
 
     if (settings.music) {
@@ -1022,6 +1032,32 @@ function scheduleMusic() {
     }
 }
 
+// A shared noise sample with a separate filter and envelope per hit.
+function noiseBurst(duration, from, to, volume, attack = 0.003) {
+    const ac = audio.context;
+    if (!ac) return;
+    if (!audio.noise) {
+        audio.noise = ac.createBuffer(1, Math.ceil(ac.sampleRate * 0.35), ac.sampleRate);
+        const data = audio.noise.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+
+    const source = ac.createBufferSource();
+    source.buffer = audio.noise;
+    const filter = ac.createBiquadFilter();
+    filter.type = "bandpass";
+    const gain = ac.createGain();
+    const now = ac.currentTime;
+    filter.frequency.setValueAtTime(from, now);
+    filter.frequency.exponentialRampToValueAtTime(to, now + duration);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volume, now + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.connect(filter).connect(gain).connect(audio.fxBus);
+    source.start(now);
+    source.stop(now + duration);
+}
+
 function sfx(name) {
     if (!settings.sound) return;
 
@@ -1031,14 +1067,17 @@ function sfx(name) {
             break;
 
         case "launch":
-            tone(270, 0.22, "triangle", 0.28, 750);
+            noiseBurst(0.34, 550, 4200, 0.62, 0.095);
             break;
 
         case "wood":
+            noiseBurst(0.13, 2700, 290, 0.65);
             tone(150, 0.11, "triangle", 0.18, 65);
             break;
 
         case "glass":
+            noiseBurst(0.24, 7800, 2700, 0.27);
+            tone(3240, 0.28, "sine", 0.05, 3150);
             tone(1350, 0.14, "triangle", 0.12, 620);
             tone(1850, 0.09, "sine", 0.07, 900);
             break;
@@ -1048,7 +1087,8 @@ function sfx(name) {
             break;
 
         case "pig":
-            tone(580, 0.17, "sine", 0.2, 210);
+            tone(850, 0.13, "sine", 0.32, 120);
+            noiseBurst(0.05, 1900, 500, 0.25);
             break;
 
         case "boost":
@@ -1093,6 +1133,7 @@ let visualTime = 0;
 let particles = [];
 let floatingTexts = [];
 let shakeAmount = 0;
+let shakeUntil = 0;
 
 let drag = null;
 let lastHudKey = "";
@@ -1325,6 +1366,7 @@ function startLevel(index) {
     particles = [];
     floatingTexts = [];
     shakeAmount = 0;
+    shakeUntil = 0;
     drag = null;
 
     const definition = LEVELS[index];
@@ -2101,10 +2143,10 @@ function destroyBody(body) {
     if (body.kind === "pig") {
         game.score += 5000;
 
-        spawnParticles(body.x, body.y, "#85d43c", 20, 4.5);
+        spawnParticles(body.x, body.y, "#85d43c", 15, 2.6, "puff");
         spawnParticles(body.x, body.y, "#d9f9aa", 10, 3);
 
-        addFloatingText(body.x, body.y - 15, "+5000", "#c6ff80");
+        addFloatingText(body.x, body.y - 15, "+100", "#c6ff80");
 
         sfx("pig");
 
@@ -2116,6 +2158,7 @@ function destroyBody(body) {
         spawnParticles(
             body.x, body.y,
             material.color, 14, 4.5,
+            body.material === "wood" ? "splinter" :
             body.material === "glass" ? "shard" : "square"
         );
 
@@ -2499,10 +2542,6 @@ function explodeBird(bird) {
 
     bird.dead = true;
 
-    if (settings.shake) {
-        shakeAmount = 18;
-    }
-
     sfx("explode");
 
     beginSettling();
@@ -2551,9 +2590,9 @@ function updateGame() {
 
     updateParticles();
 
-    shakeAmount *= 0.86;
-
-    if (shakeAmount < 0.1) {
+    // Consume the big-impact signal once, independent of render rate.
+    if (shakeAmount > 0) {
+        shakeUntil = performance.now() + 150;
         shakeAmount = 0;
     }
 
@@ -2696,7 +2735,10 @@ function spawnParticles(
     x, y, color, count = 12, speed = 4,
     shape = "circle"
 ) {
-    if (settings.graphics !== "high") return;
+    if (settings.graphics !== "high") {
+        if (shape === "circle") return;
+        count = Math.ceil(count / 3);
+    }
 
     for (let i = 0; i < count; i++) {
         if (particles.length >= 500) break;
@@ -2743,7 +2785,13 @@ function updateParticles() {
             continue;
         }
 
-        particle.vy += 0.15;
+        if (particle.shape === "puff") {
+            particle.size += 0.32;
+            particle.vx *= 0.93;
+            particle.vy *= 0.93;
+        } else {
+            particle.vy += 0.15;
+        }
         particle.vx *= 0.985;
         particle.vy *= 0.985;
 
@@ -2770,7 +2818,6 @@ function updateParticles() {
 }
 
 function drawParticles() {
-    if (settings.graphics !== "high") return;
 
     for (const p of particles) {
         ctx.save();
@@ -2790,6 +2837,8 @@ function drawParticles() {
             ctx.arc(0, 0, p.size, 0, TAU);
             ctx.stroke();
 
+        } else if (p.shape === "splinter") {
+            ctx.fillRect(-p.size, -1.5, p.size * 2, 3);
         } else if (p.shape === "square") {
             ctx.fillRect(
                 -p.size / 2, -p.size / 2,
@@ -2891,12 +2940,12 @@ function line(x1, y1, x2, y2, color, width = 2) {
 
 /* ======================== BACKGROUND ===================== */
 
-function drawCloud(x, y, scale) {
+function drawCloud(x, y, scale, opacity) {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
 
-    ctx.globalAlpha = 0.8;
+    ctx.globalAlpha = opacity;
 
     ellipse(-30, 5, 35, 17, "#ffffff");
     ellipse(0, -7, 30, 25, "#ffffff");
@@ -2926,69 +2975,236 @@ function drawHills(base, amplitude, frequency, color, shift) {
     ctx.fill();
 }
 
+const landscapes = [
+    {
+        sky: ["#58bdf2", "#a7e4ff", "#e5f8db"],
+        hills: ["#a2d998", "#7cc979", "#55b666"],
+        soil: ["#aa7440", "#69492e"], turf: "#459b27", rim: "#85d646", blade: "#70bf36"
+    },
+    {
+        sky: ["#599fca", "#ffdb9f", "#ffac69"],
+        hills: ["#db9074", "#edaa62", "#f6c474"],
+        soil: ["#dc8744", "#a45136"], turf: "#eda34b", rim: "#ffdb82", blade: "#c89047"
+    },
+    {
+        sky: ["#101636", "#39457e", "#8f89ba"],
+        hills: ["#454879", "#2d4166", "#193552"],
+        soil: ["#343050", "#171934"], turf: "#245659", rim: "#4d9982", blade: "#438876"
+    }
+];
+
+// All scenery uses canvas coordinates and the visual clock only.
+let sceneryOffset = 0;
+let sceneryTime = 0;
+
+function drawSkyBird(x, y, size, flap, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size, size);
+    ctx.beginPath();
+    ctx.moveTo(-12, -flap);
+    ctx.quadraticCurveTo(-5, -4, 0, 2);
+    ctx.quadraticCurveTo(5, -4, 12, -flap);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawSkyLife(theme, seconds) {
+    // Alternating 9 and 11 second gaps between flock arrivals.
+    const cycle = seconds % 20;
+    const age = cycle < 9 ? cycle : cycle - 9;
+    const night = theme === 2;
+    if (age < 7) {
+        for (let i = 0; i < 4; i++) {
+            drawSkyBird(-25 + age * 182 - i * 31,
+                (cycle < 9 ? 130 : 196) + [0, -13, 12, 23][i] + 9 * Math.sin(seconds * 2 + i),
+                0.65 - i * 0.05, 3 + 5 * Math.sin(seconds * 10 + i),
+                night ? "#adbee4aa" : "#36516d99");
+        }
+    }
+    if (theme === 1) {
+        const angle = seconds * 0.65;
+        ctx.save();
+        ctx.translate(695 + 90 * Math.cos(angle), 103 + 24 * Math.sin(angle));
+        ctx.rotate(0.4 * Math.cos(angle));
+        ellipse(0, 1, 3, 6, "#594343");
+        drawSkyBird(0, 0, 1.55, 4 + Math.sin(angle * 3), "#594343");
+        ctx.restore();
+    }
+}
+
+function drawVegetation(theme, offset, seconds) {
+    const spacing = [145, 173, 47][theme];
+    for (let i = -2; i < W / spacing + 3; i++) {
+        const x = i * spacing + 22 * Math.sin(i * 21);
+        const size = 0.8 + 0.28 * Math.cos(i * 17);
+        const wind = Math.sin(seconds * 1.8 - x * 0.012);
+        ctx.save();
+        ctx.translate(x - offset, 539 + 2 * Math.sin(i * 4));
+        ctx.scale(size, size);
+        ctx.transform(1, 0, 0.025 * wind, 1, 0, 0);
+        if (theme === 2) {
+            const height = 103 + 35 * Math.cos(i * 3);
+            const color = i % 2 ? "#233957" : "#294464";
+            line(0, 0, 0, -height, color, 7);
+            for (let tier = 0; tier < 3; tier++) {
+                const y = -height + tier * 0.22 * height;
+                const w = 18 + 7 * tier;
+                polygon([[0,y], [w,y+height*0.46], [0,y+height*0.4],
+                    [-w,y+height*0.46]], color);
+            }
+        } else if (theme === 1) {
+            for (const side of [-1, 1]) {
+                const y = -36 + side * 10;
+                line(0, y, 18 * side, y, "#628874", 10);
+                line(18 * side, y, 18 * side, y - 20, "#628874", 10);
+            }
+            line(0, 0, 0, -77, "#52806c", 16);
+            line(-3, -8, -3, -77, "#8eb481", 3);
+        } else {
+            line(0, 0, 0, -55, "#548d59", 8);
+            ellipse(0, -60, 32, 26, "#54a662");
+            ellipse(-12, -65, 23, 19, "#74bf66");
+            ellipse(6, -78, 22, 18, "#85cc70");
+        }
+        ctx.restore();
+    }
+}
+
+function drawSmallPlants(theme, offset, seconds, color) {
+    for (let i = -6; i < 66; i++) {
+        const x = i * 19 + 4 - offset;
+        const wind = Math.sin(visualTime * 0.045 - i * 0.4);
+        if (theme !== 1 || i % 5 === 0) {
+            for (let j = -1; j <= 1; j++) {
+                line(x, GROUND + 2, x + j * 5 + 2.8 * wind,
+                    GROUND - 5 - (i % 4) - (j === 0 ? 4 : 0), color, 2);
+            }
+        }
+        if (i % 6 !== 2) continue;
+        ctx.save();
+        ctx.translate(x, GROUND);
+        if (theme === 1) {
+            polygon([[-12,0], [-7,-7], [2,-10], [11,-1]], "#b97550");
+            polygon([[-12,0], [-7,-7], [2,-10], [-2,-3]], "#edaa71");
+            ellipse(14, -2, 4, 2, "#cb8757");
+        } else {
+            ctx.rotate(wind * 0.15);
+            if (theme === 0) {
+                line(0, 0, 0, -17, "#47934b", 2);
+                for (let j = 0; j < 5; j++) {
+                    const a = j * TAU / 5;
+                    ellipse(3.5 * Math.cos(a), -17 + 3.5 * Math.sin(a),
+                        2.8, 2.8, i % 12 === 2 ? "#fffdf0" : "#ff99aa");
+                }
+                ellipse(0, -17, 2.4, 2.4, "#ffbc3e");
+            } else {
+                line(0, 0, 0, -9, "#d0bbba", 5);
+                ellipse(0, -11, 8, 5, "#c76479");
+                ellipse(-3, -12, 1.6, 1.5, "#fff0cc");
+                ellipse(3, -10, 1.2, 1.2, "#fff0cc");
+            }
+        }
+        ctx.restore();
+    }
+
+    if (theme === 1) {
+        const distance = seconds * 77;
+        ctx.save();
+        ctx.translate(distance % (W + 200) - 100 - offset, GROUND - 15 - 6 * Math.abs(Math.sin(seconds * 4)));
+        ctx.rotate(distance / 15);
+        for (let i = 0; i < 7; i++) {
+            ctx.rotate(1.8);
+            ellipse(2, 1, 14, 5 + i, null, "#9f6136", 1.4);
+            line(-16, 1, 14, -4, "#b47742", 1.5);
+        }
+        ctx.restore();
+    } else if (theme === 0) {
+        for (let i = 0; i < 5; i++) {
+            const t = seconds + i * 19;
+            const x = 78 + 210 * i + 46 * Math.sin(t) - offset;
+            const y = 472 + 27 * Math.cos(1.3 * t) + 7 * Math.sin(4 * t);
+            const wing = 1 + 4 * Math.abs(Math.sin(12 * t));
+            for (const side of [-1, 1]) {
+                ellipse(x + side * wing, y, wing, 5, i % 2 ? "#ffad48" : "#c59af5", "#744977", 0.8);
+            }
+            line(x, y - 2, x, y + 4, "#613951", 1.5);
+        }
+    } else {
+        for (let i = 0; i < 32; i++) {
+            const t = seconds + i * 17;
+            const x = (i * 347 % W) + 18 * Math.sin(t) - offset;
+            const y = 435 + 78 * Math.sin(i * 7) + 16 * Math.cos(t * 1.3);
+            const size = 1.1 + Math.sin(t * 2);
+            ellipse(x, y, size * 4, size * 4, "#cfff7224");
+            ellipse(x, y, size, size, "#edff9e");
+        }
+    }
+}
+
 function drawBackground() {
+    const theme = (game?.index ?? 0) % landscapes.length;
+    const palette = landscapes[theme];
+    const night = theme === 2;
+    const seconds = visualTime / 60;
+    const focus = game?.active ? game.active.x - ANCHOR.x : 0;
+    const target = clamp(focus * 0.085, -80, 80);
+    sceneryOffset += (target - sceneryOffset) * (1 - Math.exp((sceneryTime - visualTime) / 10));
+    sceneryTime = visualTime;
+
     const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
-
-    sky.addColorStop(0, "#58bdf2");
-    sky.addColorStop(0.60, "#a7e4ff");
-    sky.addColorStop(1, "#e5f8db");
-
+    sky.addColorStop(0, palette.sky[0]);
+    sky.addColorStop(0.60, palette.sky[1]);
+    sky.addColorStop(1, palette.sky[2]);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    /* Sun. */
-
-    ellipse(935, 93, 45, 45, "#fff4b4");
-
-    const focus = game?.active
-        ? (game.active.x - ANCHOR.x)
-        : 0;
-
-    const cloudOffset = visualTime * 0.07 + focus * 0.025;
-
-    for (let i = 0; i < 5; i++) {
-        const x =
-            ((110 + i * 260 - cloudOffset) % 1300 + 1300) %
-            1300 - 100;
-
-        drawCloud(
-            x,
-            80 + (i % 3) * 42,
-            0.8 + (i % 3) * 0.2
-        );
+    if (night) {
+        for (let i = 1; i <= 98; i++) {
+            const x = (i * 733.37) % W;
+            const y = (i * i * 17.21) % 335;
+            const r = 1 + 0.55 * Math.sin(i + seconds * 1.7);
+            ellipse(x, y, r, r, "#e0ebffbf");
+        }
     }
 
-    /* Different parallax speeds for distant and near hills. */
+    const sunRadius = 45 + 1.6 * Math.sin(visualTime * 0.025);
+    const glow = ctx.createRadialGradient(935, 93, 35, 935, 93, 115);
+    glow.addColorStop(0, night ? "#adceff66" : "#fff9bc88");
+    glow.addColorStop(1, night ? "#adceff00" : "#fff9bc00");
+    ellipse(935, 93, 115, 115, glow);
+    ellipse(935, 93, sunRadius, sunRadius, night ? "#e5edff" : "#fff4b4");
+    if (night) {
+        ellipse(916, 85, 10, 9, "#cdddf8");
+        ellipse(949, 115, 7, 7, "#cdddf8");
+        ellipse(932, 71, 5, 5, "#cdddf8");
+    }
 
-    drawHills(410, 67, 0.0052, "#a2d998", focus * 0.025);
-    drawHills(464, 50, 0.0080, "#7cc979", focus * 0.050);
-    drawHills(513, 31, 0.0110, "#55b666", focus * 0.085);
+    const cloudOffset = visualTime * 0.07 + sceneryOffset * 0.15;
+    for (let i = 0; i < 5; i++) {
+        const x = ((110 + i * 260 - cloudOffset) % 1300 + 1300) % 1300 - 100;
+        drawCloud(x, 80 + (i % 3) * 42, 0.8 + (i % 3) * 0.2,
+            night ? 0.12 : theme === 1 ? 0.44 : 0.8);
+    }
+    drawSkyLife(theme, seconds);
+
+    drawHills(410, 67, 0.0052, palette.hills[0], sceneryOffset * 0.1);
+    drawHills(464, 50, 0.0080, palette.hills[1], sceneryOffset * 0.2);
+    drawVegetation(theme, sceneryOffset * 0.3, seconds);
+    drawHills(499, 26, 0.0110, palette.hills[2], sceneryOffset * 0.5);
 
     const earth = ctx.createLinearGradient(0, GROUND, 0, H);
-
-    earth.addColorStop(0, "#aa7440");
-    earth.addColorStop(1, "#69492e");
-
+    earth.addColorStop(0, palette.soil[0]);
+    earth.addColorStop(1, palette.soil[1]);
     ctx.fillStyle = earth;
     ctx.fillRect(0, GROUND, W, H - GROUND);
-
-    ctx.fillStyle = "#459b27";
+    ctx.fillStyle = palette.turf;
     ctx.fillRect(0, GROUND, W, 16);
-
-    ctx.fillStyle = "#85d646";
+    ctx.fillStyle = palette.rim;
     ctx.fillRect(0, GROUND, W, 6);
-
-    /* Decorative grass and soil texture. */
-
-    for (let i = 0; i < 60; i++) {
-        const x = i * 19 + 4;
-
-        line(
-            x, GROUND + 2,
-            x + 4, GROUND - 3 - (i % 4),
-            "#70bf36", 2
-        );
-    }
+    drawSmallPlants(theme, sceneryOffset, seconds, palette.blade);
 
     ctx.fillStyle = "#ffffff13";
 
@@ -3173,11 +3389,27 @@ function drawBird(x, y, type, angle = 0, radius = 19, used = false) {
 
 /* ======================== PIG ART ======================== */
 
+const pigAnimations = new WeakMap();
+
 function drawPig(body) {
+    let anim = pigAnimations.get(body);
+    if (!anim) {
+        anim = { blink: visualTime + 120 + Math.random() * 60, wobble: 0 };
+        pigAnimations.set(body, anim);
+    }
+    if (visualTime > anim.blink + 8) {
+        anim.blink += 120 + Math.random() * 60;
+    }
+    if (game.bodies.some(b => b.kind === "block" && !b.dead &&
+        (Math.hypot(b.vx, b.vy) > 0.35 || Math.abs(b.av) > 0.015) &&
+        Math.hypot(b.x - body.x, b.y - body.y) < 65 + Math.max(b.w, b.h) / 2)) {
+        anim.wobble = visualTime + 21;
+    }
+    const wobble = clamp((anim.wobble - visualTime) / 21, 0, 1);
     ctx.save();
 
     ctx.translate(body.x, body.y);
-    ctx.rotate(body.angle);
+    ctx.rotate(body.angle + wobble * 0.15 * Math.sin(visualTime * 0.52));
     ctx.scale(body.r / 20, body.r / 20);
 
     const damaged = body.hp < body.maxHP * 0.65;
@@ -3207,11 +3439,17 @@ function drawPig(body) {
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
 
+    ctx.save();
+    const open = clamp(Math.abs(visualTime - anim.blink - 4) / 4, 0.07, 1);
+    ctx.translate(0, -7);
+    ctx.scale(1, open);
+    ctx.translate(0, 7);
     ellipse(-8, -7, 6.5, 7, "#ffffff", "#5a8c32", 1);
     ellipse(8, -7, 6.5, 7, "#ffffff", "#5a8c32", 1);
 
     ellipse(-6, -5, 2.5, 3, "#232a24");
     ellipse(6, -5, 2.5, 3, "#232a24");
+    ctx.restore();
 
     ellipse(0, 5, 13, 8.5, "#b8ec77", "#619a36", 1.6);
 
@@ -3476,11 +3714,11 @@ function drawScene() {
 
     drawBackground();
 
-    if (settings.shake && shakeAmount > 0) {
-        ctx.translate(
-            (Math.random() - 0.5) * shakeAmount,
-            (Math.random() - 0.5) * shakeAmount
-        );
+    const remaining = shakeUntil - performance.now();
+    if (settings.shake && remaining > 0 && screen === "game") {
+        const direction = Math.random() * TAU;
+        const radius = 4 * Math.min(1, remaining / 50);
+        ctx.translate(radius * Math.cos(direction), radius * Math.sin(direction));
     }
 
     /* Slingshot rear branch and rubber band. */
@@ -3519,7 +3757,7 @@ function drawScene() {
                 body.x,
                 body.y,
                 body.birdType,
-                body.angle,
+                body.angle + game.shotFrames * 0.075,
                 body.r,
                 body.abilityUsed
             );
@@ -3551,13 +3789,24 @@ function drawScene() {
     if (held) {
         const type = game ? currentBirdType() : "red";
 
+        ctx.save();
+        ctx.translate(held.x, held.y);
+        if (drag) {
+            const dx = ANCHOR.x - held.x;
+            const dy = ANCHOR.y - held.y;
+            const axis = Math.atan2(dy, dx);
+            const stretch = 1 + 0.24 * Math.hypot(dx, dy) / MAX_PULL;
+            ctx.rotate(axis);
+            ctx.scale(stretch, 1 / stretch);
+            ctx.rotate(-axis);
+        }
         drawBird(
-            held.x,
-            held.y,
+            0, 0,
             type,
             0,
             type === "black" ? 22 : 19
         );
+        ctx.restore();
     }
 
     drawSlingshotFront();
@@ -3726,6 +3975,14 @@ document.addEventListener("keydown", event => {
     }
 });
 
+const muteBtn = document.getElementById("muteBtn");
+muteBtn.addEventListener("click", () => {
+    audio.muted = !audio.muted;
+    initAudio();
+    applyAudioSettings();
+    updateHUD(true);
+});
+
 document.getElementById("pauseBtn").addEventListener("click", pauseGame);
 abilityBtn.addEventListener("click", activateAbility);
 
@@ -3811,6 +4068,11 @@ function updateHUD(force = false) {
     if (!force && key === lastHudKey) return;
 
     lastHudKey = key;
+    muteBtn.textContent = audio.muted ? "🔇" : "🔊";
+    muteBtn.title = settings.language === "es"
+        ? (audio.muted ? "Activar audio" : "Silenciar")
+        : (audio.muted ? "Unmute" : "Mute");
+    muteBtn.setAttribute("aria-label", muteBtn.title);
 
     document.getElementById("levelLabel").textContent = t("level");
     document.getElementById("scoreLabel").textContent = t("score");

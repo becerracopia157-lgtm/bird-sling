@@ -1332,8 +1332,25 @@ function startLevel(index) {
 
     definition.build(bodies);
 
-    const pigCount = bodies.filter(b => b.kind === "pig").length;
-    const blockCount = bodies.filter(b => b.kind === "block").length;
+    for (const body of bodies) {
+        body.vx = 0;
+        body.vy = 0;
+        body.av = 0;
+        body.angle = 0;
+        body.isStatic = true;
+    }
+
+    const blocks = bodies.filter(body => body.kind === "block");
+    const pigs = bodies.filter(body => body.kind === "pig");
+    const blockBounds = blocks.map(getAABB);
+
+    for (const pig of pigs) {
+        const bounds = getAABB(pig);
+
+        if (blockBounds.some(block => aabbOverlap(bounds, block))) {
+            pig.y -= 2;
+        }
+    }
 
     game = {
         index,
@@ -1355,20 +1372,15 @@ function startLevel(index) {
         clock: 0,
         cooldowns: new Map(),
 
-        pigCount,
-        blockCount,
+        pigCount: pigs.length,
+        blockCount: blocks.length,
 
         stars: 0,
         won: false,
         newBest: false
     };
 
-    /*
-       Quiet initial settling, so structures begin stable.
-       Damage is disabled during this process.
-    */
-
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 120; i++) {
         physicsStep(false);
     }
 
@@ -2217,7 +2229,7 @@ function physicsStep(allowDamage = true) {
 
     game.clock += DT;
 
-    const bodies = game.bodies.filter(body => !body.dead);
+    const bodies = game.bodies.filter(body => !body.dead && !body.isStatic);
 
     for (const body of bodies) {
         body.supported = false;
@@ -2360,6 +2372,10 @@ function launchBird(position) {
     bird.av = velocity.x * 0.002;
 
     game.bodies.push(bird);
+    for (const body of game.bodies) {
+        body.isStatic = false;
+    }
+
     game.active = bird;
 
     game.used++;
@@ -3012,7 +3028,8 @@ function woodenBranch(points, width) {
 
 function drawSlingshotBack() {
     woodenBranch([
-        [159, 546],
+        [186, 546],
+        [184, 502],
         [161, 473],
         [179, 433],
         [180, 399]
@@ -3023,7 +3040,8 @@ function drawSlingshotBack() {
 
 function drawSlingshotFront() {
     woodenBranch([
-        [159, 545],
+        [186, 545],
+        [184, 502],
         [157, 473],
         [139, 434],
         [139, 399]

@@ -1,0 +1,4461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#173f59">
+<title>Bird Sling</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+:root {
+    color-scheme: dark;
+    --green: #79c83e;
+    --yellow: #ffce45;
+    --panel: #193b4e;
+    --white: #fff;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    background: radial-gradient(ellipse at top, #326b88, #102637);
+    color: white;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+button, select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+    border: none;
+    color: white;
+    touch-action: manipulation;
+}
+
+button:disabled {
+    cursor: default;
+    opacity: .4;
+}
+
+button:focus-visible, select:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 3px;
+}
+
+#app {
+    width: 100%;
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+}
+
+#gameShell {
+    width: min(100%, calc((100dvh - 115px) * 1.7742), 1400px);
+}
+
+#hud {
+    min-height: 49px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 2px;
+}
+
+.hud-stat {
+    display: flex;
+    flex-direction: column;
+    min-width: 45px;
+}
+
+.hud-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    opacity: .7;
+    font-weight: 800;
+}
+
+.hud-value {
+    font-size: clamp(14px, 2vw, 22px);
+    font-weight: 950;
+    font-variant-numeric: tabular-nums;
+}
+
+#birdInventory {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.bird-dot {
+    width: 19px;
+    height: 19px;
+    display: inline-block;
+    border: 2px solid #ffffff70;
+    border-radius: 50%;
+    box-shadow: inset 0 -4px 0 #0003;
+}
+
+.bird-dot.red { background: #ed3f40; }
+.bird-dot.yellow { background: #ffd631; }
+.bird-dot.black { background: #333842; }
+.bird-dot.used { opacity: .18; }
+
+.icon-button {
+    min-width: 43px;
+    min-height: 39px;
+    background: #ffffff20;
+    border-radius: 11px;
+    font-weight: 900;
+    font-size: 19px;
+}
+
+#stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+    border: 2px solid #ffffff30;
+    box-shadow: 0 15px 50px #0005;
+    background: #81d9ff;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1100 / 620;
+    touch-action: none;
+    cursor: crosshair;
+}
+
+#bottomBar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 48px;
+    padding: 6px 1px;
+    gap: 10px;
+}
+
+#hint {
+    color: #d5e5ef;
+    font-size: clamp(10px, 1.5vw, 14px);
+    font-weight: 650;
+}
+
+#abilityBtn {
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: #f3bd32;
+    color: #442d10;
+    font-size: 12px;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+#overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: #0b243b99;
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+}
+
+.panel {
+    width: min(100%, 440px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    padding: clamp(18px, 4vw, 30px);
+    border-radius: 24px;
+    background: linear-gradient(145deg, #265570, #173549);
+    border: 2px solid #ffffff25;
+    box-shadow: 0 20px 70px #0006;
+    text-align: center;
+    overscroll-behavior: contain;
+}
+
+.logo {
+    font-size: clamp(35px, 8vw, 62px);
+    line-height: .95;
+    letter-spacing: -3px;
+    font-weight: 1000;
+    color: #ffda55;
+    text-shadow: 0 4px 0 #b56a1a, 0 7px 10px #0004;
+    margin: 12px 0 18px;
+}
+
+.subtitle {
+    font-size: 12px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-weight: 800;
+    color: #bcdfef;
+    margin-bottom: 20px;
+}
+
+h2 {
+    margin: 0 0 20px;
+    font-size: 27px;
+}
+
+.menu-button {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 11px 15px;
+    border-radius: 12px;
+    background: #ffffff16;
+    border: 1px solid #ffffff20;
+    font-weight: 850;
+    margin: 9px 0;
+    transition: transform .12s, background .12s;
+}
+
+.menu-button:not(:disabled):hover {
+    background: #ffffff27;
+}
+
+.menu-button:not(:disabled):active {
+    transform: scale(.97);
+}
+
+.menu-button.primary {
+    background: linear-gradient(#92dc48, #5ca72a);
+    border-color: #a7ef67;
+    color: #203d0d;
+    box-shadow: 0 4px 0 #377620;
+}
+
+.menu-button.danger {
+    background: #a43d48;
+}
+
+.setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    gap: 10px;
+    min-height: 47px;
+    border-bottom: 1px solid #ffffff14;
+    font-weight: 700;
+    font-size: 14px;
+}
+
+.setting-row select {
+    max-width: 52%;
+    min-height: 35px;
+    border: 1px solid #ffffff30;
+    border-radius: 8px;
+    padding: 6px;
+    background: #173347;
+    color: white;
+    font-weight: 700;
+}
+
+.toggle {
+    min-width: 68px;
+    padding: 7px 10px;
+    border-radius: 20px;
+    background: #ad4550;
+    font-size: 12px;
+    font-weight: 900;
+}
+
+.toggle.on {
+    background: #78c742;
+    color: #1b380f;
+}
+
+.level-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.level-card {
+    min-width: 0;
+    min-height: 120px;
+    padding: 10px 4px;
+    border-radius: 14px;
+    background: #ffffff14;
+    border: 2px solid #ffffff20;
+}
+
+.level-number {
+    display: block;
+    font-size: 34px;
+    font-weight: 950;
+}
+
+.level-name {
+    display: block;
+    font-size: 11px;
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+}
+
+.level-stars {
+    color: #ffd54f;
+    font-size: 16px;
+    white-space: nowrap;
+    margin-top: 4px;
+}
+
+.small-text {
+    font-size: 12px;
+    color: #c7dce8;
+    margin: 12px 0;
+    line-height: 1.55;
+}
+
+.help-item {
+    text-align: left;
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 15px 0;
+}
+
+.help-item strong {
+    color: #ffdc62;
+}
+
+.result-stars {
+    font-size: clamp(39px, 10vw, 65px);
+    color: #ffd54f;
+    letter-spacing: 3px;
+    text-shadow: 0 4px 0 #9a6820;
+    margin: 10px 0;
+}
+
+.result-score {
+    font-size: 38px;
+    font-weight: 950;
+    margin: 6px 0 20px;
+}
+
+@media (orientation: portrait) {
+    #gameShell {
+        width: 100%;
+    }
+
+    #stage {
+        border-radius: 9px;
+    }
+
+    #hud {
+        min-height: 55px;
+    }
+
+    #bottomBar {
+        min-height: 55px;
+    }
+}
+
+@media (max-height: 430px) and (orientation: landscape) {
+    #app {
+        padding: 2px;
+    }
+
+    #gameShell {
+        width: min(100%, calc((100dvh - 77px) * 1.7742));
+    }
+
+    #hud, #bottomBar {
+        min-height: 36px;
+        padding: 2px 0;
+    }
+
+    .icon-button, #abilityBtn {
+        min-height: 30px;
+    }
+
+    .panel {
+        padding: 15px 22px;
+    }
+
+    .logo {
+        font-size: 36px;
+        margin: 3px 0 9px;
+    }
+
+    .menu-button {
+        min-height: 35px;
+        padding: 7px;
+        margin: 7px 0;
+    }
+
+    h2 {
+        margin-bottom: 10px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div id="app">
+    <div id="gameShell">
+
+        <div id="hud" hidden>
+            <div class="hud-stat">
+                <span class="hud-label" id="levelLabel"></span>
+                <span class="hud-value" id="levelValue">1</span>
+            </div>
+
+            <div class="hud-stat">
+                <span class="hud-label" id="scoreLabel"></span>
+                <span class="hud-value" id="scoreValue">0</span>
+            </div>
+
+            <div class="hud-stat">
+                <span class="hud-label" id="birdsLabel"></span>
+                <div id="birdInventory"></div>
+            </div>
+
+            <div class="hud-stat">
+                <span class="hud-label" id="pigsLabel"></span>
+                <span class="hud-value" id="pigsValue">0</span>
+            </div>
+
+            <button id="pauseBtn" class="icon-button">Ⅱ</button>
+        </div>
+
+        <div id="stage">
+            <canvas id="canvas" width="1100" height="620"></canvas>
+        </div>
+
+        <div id="bottomBar" hidden>
+            <span id="hint"></span>
+            <button id="abilityBtn" disabled></button>
+        </div>
+
+    </div>
+</div>
+
+<div id="overlay">
+    <div class="panel" id="panel"></div>
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================
+   BIRD SLING
+   Single-file Canvas physics game
+   No libraries, assets, CDNs or network dependencies.
+   ========================================================= */
+
+/* ======================== CONSTANTS ====================== */
+
+const W = 1100;
+const H = 620;
+const GROUND = 550;
+
+const GRAVITY = 0.4;
+const AIR_DRAG = 0.999;
+
+const SUBSTEPS = 4;
+const DT = 1 / SUBSTEPS;
+const SOLVER_ITERATIONS = 5;
+const FRAME_TIME = 1000 / 60;
+
+const ANCHOR = { x: 160, y: 407 };
+
+const MAX_PULL = 112;
+const LAUNCH_POWER = 0.20;
+const MAX_SPEED = 44;
+
+const TAU = Math.PI * 2;
+
+const STORAGE_KEY = "bird-sling-save-v1";
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const overlay = document.getElementById("overlay");
+const panel = document.getElementById("panel");
+
+const hud = document.getElementById("hud");
+const bottomBar = document.getElementById("bottomBar");
+const abilityBtn = document.getElementById("abilityBtn");
+
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const dot = (a, b) => a.x * b.x + a.y * b.y;
+const cross = (a, b) => a.x * b.y - a.y * b.x;
+const length = (x, y) => Math.hypot(x, y);
+
+const BIRD_COLORS = {
+    red: "#e74143",
+    yellow: "#ffce29",
+    black: "#343942"
+};
+
+const MATERIALS = {
+    wood: {
+        hp: 48,
+        density: 0.95,
+        color: "#c68b48",
+        dark: "#875329",
+        light: "#e6b571"
+    },
+    glass: {
+        hp: 23,
+        density: 0.58,
+        color: "#8ee0f6",
+        dark: "#4fa6c7",
+        light: "#e3faff"
+    },
+    stone: {
+        hp: 112,
+        density: 1.85,
+        color: "#8b969e",
+        dark: "#58636c",
+        light: "#b7c1c7"
+    }
+};
+
+/* ======================== LANGUAGE ======================= */
+
+const LANG = {
+    en: {
+        title: "BIRD SLING",
+        subtitle: "Physics destruction game",
+
+        play: "Play",
+        levels: "Levels",
+        settings: "Settings",
+        how: "How to Play",
+        back: "Back",
+        main: "Main Menu",
+
+        sound: "Sound FX",
+        music: "Music",
+        difficulty: "Difficulty",
+        graphics: "Graphics Quality",
+        language: "Language",
+        shake: "Screen Shake",
+        reset: "Reset Progress",
+
+        easy: "Easy",
+        normal: "Normal",
+        hard: "Hard",
+        high: "High",
+        low: "Low",
+        on: "ON",
+        off: "OFF",
+
+        resetConfirm: "Reset all Bird Sling progress and settings?",
+        resetDone: "Game progress has been reset.",
+        storageUnavailable: "Local storage is unavailable. Settings cannot be saved permanently.",
+
+        difficultyInfo:
+            "Easy: birds deal 50% more damage. Hard: pigs have 50% more health.",
+
+        paused: "Game Paused",
+        resume: "Resume",
+        restart: "Restart Level",
+        pause: "Pause",
+
+        win: "Level Complete!",
+        lose: "Out of Birds!",
+        retry: "Retry",
+        next: "Next Level",
+        allComplete: "All levels completed!",
+        best: "Best score",
+        locked: "Locked",
+        bonus: "Level bonus",
+        newBest: "New best score!",
+        score: "Score",
+        level: "Level",
+        birds: "Birds",
+        pigs: "Pigs",
+
+        level1: "Forest Fort",
+        level2: "Double Trouble",
+        level3: "Stone Fortress",
+
+        red: "Red",
+        yellow: "Yellow",
+        black: "Black",
+
+        ability: "Ability",
+        normalBird: "Normal bird",
+        boost: "Speed Boost",
+        explode: "Explode",
+        abilityUsed: "Ability Used",
+
+        aimHint: "Drag the bird backward and release.",
+        redHint: "Red bird in flight.",
+        yellowHint: "Tap the screen or press Space to boost!",
+        blackHint: "Tap the screen or press Space to explode!",
+        settleHint: "Waiting for the structure to settle...",
+        victoryHint: "All pigs defeated!",
+        rotateHint: "Landscape mode gives you more aiming space.",
+
+        helpAim: "Aiming",
+        helpAimText: "Drag the bird backward from the slingshot. Follow the dotted trajectory and release to launch.",
+
+        helpRed: "Red bird",
+        helpRedText: "A reliable normal bird. Use direct impacts to destroy blocks and defeat pigs.",
+
+        helpYellow: "Yellow bird",
+        helpYellowText: "Unlocked in Level 2. Tap or click during flight for a one-time speed boost.",
+
+        helpBlack: "Black bird",
+        helpBlackText: "Unlocked in Level 3. Tap or click during flight for a powerful cartoon area blast.",
+
+        helpBlocks: "Materials",
+        helpBlocksText: "Glass is fragile, wood is moderately strong, and stone is the toughest material.",
+
+        helpScore: "Scoring",
+        helpScoreText: "Earn 5,000 points per pig, 500 per destroyed block and 10,000 for completing a level.",
+
+        helpControls: "Controls",
+        helpControlsText: "Mouse or touch to aim. Space activates abilities. Press P or Escape to pause.",
+
+        winCondition: "Defeat every pig before running out of birds."
+    },
+
+    es: {
+        title: "BIRD SLING",
+        subtitle: "Juego de destrucción física",
+
+        play: "Jugar",
+        levels: "Niveles",
+        settings: "Configuración",
+        how: "Cómo jugar",
+        back: "Volver",
+        main: "Menú principal",
+
+        sound: "Efectos de sonido",
+        music: "Música",
+        difficulty: "Dificultad",
+        graphics: "Calidad gráfica",
+        language: "Idioma",
+        shake: "Vibración de pantalla",
+        reset: "Reiniciar progreso",
+
+        easy: "Fácil",
+        normal: "Normal",
+        hard: "Difícil",
+        high: "Alta",
+        low: "Baja",
+        on: "SÍ",
+        off: "NO",
+
+        resetConfirm: "¿Reiniciar todo el progreso y la configuración de Bird Sling?",
+        resetDone: "Se ha reiniciado el progreso.",
+        storageUnavailable: "El almacenamiento local no está disponible. No se podrán guardar los cambios permanentemente.",
+
+        difficultyInfo:
+            "Fácil: las aves causan 50 % más de daño. Difícil: los cerdos tienen 50 % más de vida.",
+
+        paused: "Juego en pausa",
+        resume: "Continuar",
+        restart: "Reiniciar nivel",
+        pause: "Pausar",
+
+        win: "¡Nivel completado!",
+        lose: "¡Sin aves!",
+        retry: "Reintentar",
+        next: "Siguiente nivel",
+        allComplete: "¡Completaste todos los niveles!",
+        best: "Mejor puntuación",
+        locked: "Bloqueado",
+        bonus: "Bonificación",
+        newBest: "¡Nuevo récord!",
+        score: "Puntos",
+        level: "Nivel",
+        birds: "Aves",
+        pigs: "Cerdos",
+
+        level1: "Fuerte del bosque",
+        level2: "Doble problema",
+        level3: "Fortaleza de piedra",
+
+        red: "Roja",
+        yellow: "Amarilla",
+        black: "Negra",
+
+        ability: "Habilidad",
+        normalBird: "Ave normal",
+        boost: "Aceleración",
+        explode: "Explotar",
+        abilityUsed: "Habilidad usada",
+
+        aimHint: "Arrastra el ave hacia atrás y suéltala.",
+        redHint: "Ave roja en vuelo.",
+        yellowHint: "¡Toca la pantalla o pulsa Espacio para acelerar!",
+        blackHint: "¡Toca la pantalla o pulsa Espacio para explotar!",
+        settleHint: "Esperando que la estructura se estabilice...",
+        victoryHint: "¡Todos los cerdos derrotados!",
+        rotateHint: "El modo horizontal ofrece más espacio para apuntar.",
+
+        helpAim: "Apuntar",
+        helpAimText: "Arrastra el ave hacia atrás. Sigue la trayectoria de puntos y suéltala para lanzarla.",
+
+        helpRed: "Ave roja",
+        helpRedText: "Un ave normal y confiable. Utiliza impactos directos para destruir bloques y derrotar cerdos.",
+
+        helpYellow: "Ave amarilla",
+        helpYellowText: "Se desbloquea en el nivel 2. Toca la pantalla durante el vuelo para acelerar una sola vez.",
+
+        helpBlack: "Ave negra",
+        helpBlackText: "Se desbloquea en el nivel 3. Toca la pantalla durante el vuelo para generar una explosión caricaturesca.",
+
+        helpBlocks: "Materiales",
+        helpBlocksText: "El vidrio es frágil, la madera es resistente y la piedra es el material más duro.",
+
+        helpScore: "Puntuación",
+        helpScoreText: "Gana 5.000 puntos por cerdo, 500 por bloque destruido y 10.000 por completar un nivel.",
+
+        helpControls: "Controles",
+        helpControlsText: "Ratón o pantalla táctil para apuntar. Espacio activa habilidades. P o Escape para pausar.",
+
+        winCondition: "Derrota a todos los cerdos antes de quedarte sin aves."
+    }
+};
+
+const DEFAULT_SETTINGS = {
+    sound: true,
+    music: true,
+    difficulty: "normal",
+    graphics: "high",
+    language: "en",
+    shake: true
+};
+
+let settings = { ...DEFAULT_SETTINGS };
+
+let progress = {
+    unlocked: 1,
+    bestScores: {},
+    stars: {}
+};
+
+let storageAvailable = true;
+
+function loadSave() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+
+        if (!raw) return;
+
+        const data = JSON.parse(raw);
+        const s = data.settings || {};
+
+        for (const key of ["sound", "music", "shake"]) {
+            if (typeof s[key] === "boolean") {
+                settings[key] = s[key];
+            }
+        }
+
+        if (["easy", "normal", "hard"].includes(s.difficulty)) {
+            settings.difficulty = s.difficulty;
+        }
+
+        if (["high", "low"].includes(s.graphics)) {
+            settings.graphics = s.graphics;
+        }
+
+        if (["en", "es"].includes(s.language)) {
+            settings.language = s.language;
+        }
+
+        if (data.progress) {
+            progress.unlocked = clamp(
+                Math.floor(Number(data.progress.unlocked) || 1), 1, 3
+            );
+
+            for (let i = 1; i <= 3; i++) {
+                progress.bestScores[i] = Math.max(
+                    0, Number(data.progress.bestScores?.[i]) || 0
+                );
+
+                progress.stars[i] = clamp(
+                    Math.floor(Number(data.progress.stars?.[i]) || 0), 0, 3
+                );
+            }
+        }
+
+    } catch (error) {
+        storageAvailable = false;
+        console.warn("Save loading failed:", error);
+    }
+}
+
+function saveGame() {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            settings,
+            progress
+        }));
+
+        storageAvailable = true;
+
+    } catch (error) {
+        storageAvailable = false;
+        console.warn("Save failed:", error);
+    }
+}
+
+loadSave();
+
+function t(key) {
+    return LANG[settings.language][key] || LANG.en[key] || key;
+}
+
+function formatScore(number) {
+    return Math.floor(number).toLocaleString(
+        settings.language === "es" ? "es-PE" : "en-US"
+    );
+}
+
+function resetProgress() {
+    if (!window.confirm(t("resetConfirm"))) return;
+
+    /*
+       Only clear this game's localStorage entry.
+       Do not delete unrelated website data.
+    */
+
+    try {
+        localStorage.removeItem(STORAGE_KEY);
+    } catch (error) {
+        console.warn(error);
+    }
+
+    settings = { ...DEFAULT_SETTINGS };
+
+    progress = {
+        unlocked: 1,
+        bestScores: {},
+        stars: {}
+    };
+
+    applyAudioSettings();
+    resizeCanvas();
+    saveGame();
+    goMain();
+}
+
+/* ======================== AUDIO ========================== */
+
+const audio = {
+    context: null,
+    fxBus: null,
+    musicBus: null,
+    timer: null,
+    nextNote: 0,
+    noteIndex: 0
+};
+
+/* Original synthesized melody. */
+
+const MELODY = [
+    60, 64, 67, 64,
+    62, 65, 69, 65,
+    64, 67, 72, 67,
+    62, 65, 67, null,
+    60, 64, 67, 72,
+    69, 65, 62, 65,
+    67, 64, 62, 59,
+    60, null, 60, null
+];
+
+function initAudio() {
+    try {
+        if (!audio.context) {
+            const AudioContextClass =
+                window.AudioContext || window.webkitAudioContext;
+
+            if (!AudioContextClass) return;
+
+            audio.context = new AudioContextClass();
+
+            audio.fxBus = audio.context.createGain();
+            audio.musicBus = audio.context.createGain();
+
+            audio.fxBus.connect(audio.context.destination);
+            audio.musicBus.connect(audio.context.destination);
+
+            applyAudioSettings();
+
+            audio.timer = setInterval(scheduleMusic, 120);
+        }
+
+        if (audio.context.state === "suspended") {
+            audio.context.resume().catch(() => {});
+        }
+
+    } catch (error) {
+        console.warn("Audio unavailable:", error);
+    }
+}
+
+function applyAudioSettings() {
+    if (!audio.context) return;
+
+    const now = audio.context.currentTime;
+
+    audio.fxBus.gain.setTargetAtTime(
+        settings.sound ? 0.65 : 0, now, 0.015
+    );
+
+    audio.musicBus.gain.setTargetAtTime(
+        settings.music ? 0.13 : 0, now, 0.035
+    );
+
+    if (settings.music) {
+        audio.nextNote = now + 0.04;
+    }
+}
+
+function tone(
+    frequency,
+    duration = 0.12,
+    type = "sine",
+    volume = 0.15,
+    endFrequency = frequency,
+    when = null,
+    music = false
+) {
+    if (!audio.context) return;
+
+    if (music && !settings.music) return;
+    if (!music && !settings.sound) return;
+
+    const ac = audio.context;
+    const start = Math.max(ac.currentTime, when ?? ac.currentTime);
+
+    const oscillator = ac.createOscillator();
+    const gain = ac.createGain();
+
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(
+        Math.max(20, frequency), start
+    );
+
+    oscillator.frequency.exponentialRampToValueAtTime(
+        Math.max(20, endFrequency), start + duration
+    );
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.008);
+    gain.gain.exponentialRampToValueAtTime(
+        0.0001, start + duration
+    );
+
+    oscillator.connect(gain);
+    gain.connect(music ? audio.musicBus : audio.fxBus);
+
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.025);
+
+    oscillator.onended = () => {
+        oscillator.disconnect();
+        gain.disconnect();
+    };
+}
+
+function scheduleMusic() {
+    if (!audio.context || !settings.music) return;
+    if (audio.context.state !== "running") return;
+
+    const now = audio.context.currentTime;
+
+    if (audio.nextNote < now) {
+        audio.nextNote = now + 0.03;
+    }
+
+    while (audio.nextNote < now + 0.18) {
+        const index = audio.noteIndex % MELODY.length;
+        const note = MELODY[index];
+
+        if (note !== null) {
+            const frequency = 440 * Math.pow(2, (note - 69) / 12);
+
+            tone(
+                frequency, 0.24, "triangle",
+                0.18, frequency, audio.nextNote, true
+            );
+
+            if (index % 4 === 0) {
+                tone(
+                    frequency / 2, 0.35, "sine",
+                    0.10, frequency / 2, audio.nextNote, true
+                );
+            }
+        }
+
+        audio.noteIndex++;
+        audio.nextNote += 0.29;
+    }
+}
+
+function sfx(name) {
+    if (!settings.sound) return;
+
+    switch (name) {
+        case "click":
+            tone(460, 0.065, "sine", 0.08, 650);
+            break;
+
+        case "launch":
+            tone(270, 0.22, "triangle", 0.28, 750);
+            break;
+
+        case "wood":
+            tone(150, 0.11, "triangle", 0.18, 65);
+            break;
+
+        case "glass":
+            tone(1350, 0.14, "triangle", 0.12, 620);
+            tone(1850, 0.09, "sine", 0.07, 900);
+            break;
+
+        case "stone":
+            tone(95, 0.15, "triangle", 0.23, 45);
+            break;
+
+        case "pig":
+            tone(580, 0.17, "sine", 0.2, 210);
+            break;
+
+        case "boost":
+            tone(320, 0.3, "sawtooth", 0.12, 1250);
+            break;
+
+        case "explode":
+            tone(100, 0.46, "sawtooth", 0.32, 24);
+            tone(170, 0.24, "triangle", 0.24, 35);
+            break;
+
+        case "win": {
+            if (!audio.context) break;
+
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                tone(
+                    f, 0.30, "triangle", 0.19, f,
+                    audio.context.currentTime + i * 0.12
+                );
+            });
+            break;
+        }
+
+        case "lose":
+            tone(330, 0.4, "triangle", 0.16, 110);
+            break;
+    }
+}
+
+document.addEventListener("pointerdown", initAudio);
+document.addEventListener("keydown", initAudio);
+
+/* ======================== GAME STATE ===================== */
+
+let game = null;
+let screen = "main";
+let settingsReturn = "main";
+
+let nextBodyId = 1;
+let visualTime = 0;
+
+let particles = [];
+let floatingTexts = [];
+let shakeAmount = 0;
+
+let drag = null;
+let lastHudKey = "";
+
+/* ======================== PHYSICS BODIES ================= */
+
+function makeBody(options) {
+    const mass = options.mass || 1;
+
+    const body = {
+        id: nextBodyId++,
+
+        kind: options.kind,
+        shape: options.shape,
+
+        x: options.x,
+        y: options.y,
+
+        vx: options.vx || 0,
+        vy: options.vy || 0,
+
+        angle: options.angle || 0,
+        av: options.av || 0,
+
+        w: options.w || 0,
+        h: options.h || 0,
+        r: options.r || 0,
+
+        mass,
+        invMass: 1 / mass,
+
+        invI: 0,
+
+        hp: options.hp || 1,
+        maxHP: options.hp || 1,
+
+        material: options.material || null,
+        birdType: options.birdType || null,
+
+        restitution: options.restitution ?? 0.12,
+        friction: options.friction ?? 0.58,
+
+        dead: false,
+        abilityUsed: false,
+
+        supported: false,
+        wasSupported: false,
+        supportSum: 0,
+        supportCount: 0,
+        lastSupportX: options.x
+    };
+
+    const inertia = body.shape === "circle"
+        ? mass * body.r * body.r * 0.5
+        : mass * (body.w * body.w + body.h * body.h) / 12;
+
+    body.invI = 1 / Math.max(0.001, inertia);
+
+    return body;
+}
+
+function createBlock(x, y, w, h, material = "wood") {
+    const data = MATERIALS[material];
+
+    return makeBody({
+        kind: "block",
+        shape: "rect",
+        x, y, w, h,
+        material,
+        mass: Math.max(0.45, w * h / 1000 * data.density),
+        hp: data.hp,
+        friction: material === "glass" ? 0.38 : 0.69,
+        restitution: 0.08
+    });
+}
+
+function createPig(x, y, r = 20) {
+    return makeBody({
+        kind: "pig",
+        shape: "circle",
+        x, y, r,
+        mass: 1.45,
+        hp: settings.difficulty === "hard" ? 67.5 : 45,
+        restitution: 0.18,
+        friction: 0.65
+    });
+}
+
+function createBird(x, y, type) {
+    return makeBody({
+        kind: "bird",
+        shape: "circle",
+        x, y,
+        r: type === "black" ? 22 : 19,
+        birdType: type,
+        mass: type === "black" ? 5.8 : 4.2,
+        hp: 99999,
+        restitution: 0.23,
+        friction: 0.42
+    });
+}
+
+/* ======================== LEVEL DESIGN =================== */
+
+const LEVELS = [
+    {
+        name: "level1",
+        birds: ["red", "red", "red"],
+
+        build(bodies) {
+            buildTower(
+                bodies, 755, 108, 90,
+                "wood", "wood",
+                "glass", "glass"
+            );
+        }
+    },
+
+    {
+        name: "level2",
+        birds: ["red", "yellow", "yellow"],
+
+        build(bodies) {
+            buildTower(
+                bodies, 635, 106, 105,
+                "wood", "stone",
+                "glass", "wood"
+            );
+
+            buildTower(
+                bodies, 910, 118, 85,
+                "glass", "wood",
+                "wood", "glass"
+            );
+        }
+    },
+
+    {
+        name: "level3",
+        birds: ["red", "yellow", "black"],
+
+        build(bodies) {
+            buildTower(
+                bodies, 610, 100, 102,
+                "stone", "wood",
+                "wood", "glass"
+            );
+
+            buildTower(
+                bodies, 795, 100, 120,
+                "wood", "stone",
+                "glass", "wood"
+            );
+
+            buildTower(
+                bodies, 980, 100, 95,
+                "stone", "stone",
+                "glass", "wood"
+            );
+        }
+    }
+];
+
+function buildTower(
+    bodies,
+    cx,
+    span,
+    lowerHeight,
+    lowerMaterial,
+    beamMaterial,
+    upperMaterial,
+    roofMaterial
+) {
+    const legWidth = 23;
+    const beamHeight = 21;
+    const upperHeight = 62;
+
+    const left = cx - span / 2;
+    const right = cx + span / 2;
+
+    const lowerTop = GROUND - lowerHeight;
+
+    bodies.push(createBlock(
+        left, GROUND - lowerHeight / 2,
+        legWidth, lowerHeight, lowerMaterial
+    ));
+
+    bodies.push(createBlock(
+        right, GROUND - lowerHeight / 2,
+        legWidth, lowerHeight, lowerMaterial
+    ));
+
+    bodies.push(createBlock(
+        cx, lowerTop - beamHeight / 2,
+        span + legWidth + 10, beamHeight, beamMaterial
+    ));
+
+    bodies.push(createPig(cx, GROUND - 20));
+
+    const upperFloor = lowerTop - beamHeight;
+
+    bodies.push(createBlock(
+        left + 7,
+        upperFloor - upperHeight / 2,
+        19, upperHeight, upperMaterial
+    ));
+
+    bodies.push(createBlock(
+        right - 7,
+        upperFloor - upperHeight / 2,
+        19, upperHeight, upperMaterial
+    ));
+
+    bodies.push(createBlock(
+        cx,
+        upperFloor - upperHeight - 9,
+        span + 7, 18, roofMaterial
+    ));
+
+    bodies.push(createPig(cx, upperFloor - 20));
+}
+
+function startLevel(index) {
+    index = clamp(index, 0, LEVELS.length - 1);
+
+    if (index + 1 > progress.unlocked) return;
+
+    nextBodyId = 1;
+
+    particles = [];
+    floatingTexts = [];
+    shakeAmount = 0;
+    drag = null;
+
+    const definition = LEVELS[index];
+    const bodies = [];
+
+    definition.build(bodies);
+
+    const pigCount = bodies.filter(b => b.kind === "pig").length;
+    const blockCount = bodies.filter(b => b.kind === "block").length;
+
+    game = {
+        index,
+        definition,
+        bodies,
+
+        score: 0,
+
+        used: 0,
+        active: null,
+
+        phase: "aim",
+
+        shotFrames: 0,
+        stillFrames: 0,
+        settleFrames: 0,
+        winFrames: 0,
+
+        clock: 0,
+        cooldowns: new Map(),
+
+        pigCount,
+        blockCount,
+
+        stars: 0,
+        won: false,
+        newBest: false
+    };
+
+    /*
+       Quiet initial settling, so structures begin stable.
+       Damage is disabled during this process.
+    */
+
+    for (let i = 0; i < 100; i++) {
+        physicsStep(false);
+    }
+
+    lastHudKey = "";
+    showScreen("game");
+    updateHUD(true);
+}
+
+function currentBirdType() {
+    if (!game) return "red";
+
+    return game.definition.birds[
+        Math.min(game.used, game.definition.birds.length - 1)
+    ];
+}
+
+function livingPigs() {
+    if (!game) return 0;
+
+    return game.bodies.filter(
+        body => body.kind === "pig" && !body.dead
+    ).length;
+}
+
+/* ======================== FREE INTEGRATION =============== */
+
+/*
+   This exact function is used by BOTH:
+   1. Real physics movement.
+   2. Trajectory preview.
+
+   Gravity and drag are scaled by the same substep duration.
+*/
+
+function integrateFree(body, dt) {
+    body.vy += GRAVITY * dt;
+
+    const dragFactor = Math.pow(AIR_DRAG, dt);
+
+    body.vx *= dragFactor;
+    body.vy *= dragFactor;
+
+    const speed = length(body.vx, body.vy);
+
+    if (speed > MAX_SPEED) {
+        body.vx *= MAX_SPEED / speed;
+        body.vy *= MAX_SPEED / speed;
+    }
+
+    body.x += body.vx * dt;
+    body.y += body.vy * dt;
+}
+
+/* ======================== GEOMETRY ======================= */
+
+function rectangleVertices(body) {
+    const c = Math.cos(body.angle);
+    const s = Math.sin(body.angle);
+
+    const hw = body.w / 2;
+    const hh = body.h / 2;
+
+    return [
+        { x: -hw, y: -hh },
+        { x: hw, y: -hh },
+        { x: hw, y: hh },
+        { x: -hw, y: hh }
+    ].map(p => ({
+        x: body.x + p.x * c - p.y * s,
+        y: body.y + p.x * s + p.y * c
+    }));
+}
+
+function getAABB(body) {
+    if (body.shape === "circle") {
+        return {
+            minX: body.x - body.r,
+            maxX: body.x + body.r,
+            minY: body.y - body.r,
+            maxY: body.y + body.r
+        };
+    }
+
+    const c = Math.abs(Math.cos(body.angle));
+    const s = Math.abs(Math.sin(body.angle));
+
+    const ex = c * body.w / 2 + s * body.h / 2;
+    const ey = s * body.w / 2 + c * body.h / 2;
+
+    return {
+        minX: body.x - ex,
+        maxX: body.x + ex,
+        minY: body.y - ey,
+        maxY: body.y + ey
+    };
+}
+
+function aabbOverlap(a, b) {
+    return a.minX <= b.maxX &&
+           a.maxX >= b.minX &&
+           a.minY <= b.maxY &&
+           a.maxY >= b.minY;
+}
+
+function project(vertices, axis) {
+    let min = Infinity;
+    let max = -Infinity;
+
+    for (const vertex of vertices) {
+        const value = dot(vertex, axis);
+
+        min = Math.min(min, value);
+        max = Math.max(max, value);
+    }
+
+    return { min, max };
+}
+
+function rectAxes(body) {
+    return [
+        {
+            x: Math.cos(body.angle),
+            y: Math.sin(body.angle)
+        },
+        {
+            x: -Math.sin(body.angle),
+            y: Math.cos(body.angle)
+        }
+    ];
+}
+
+function lineIntersection(p, q, a, b) {
+    const r = {
+        x: q.x - p.x,
+        y: q.y - p.y
+    };
+
+    const s = {
+        x: b.x - a.x,
+        y: b.y - a.y
+    };
+
+    const denominator = cross(r, s);
+
+    if (Math.abs(denominator) < 0.000001) {
+        return {
+            x: (p.x + q.x) / 2,
+            y: (p.y + q.y) / 2
+        };
+    }
+
+    const u = cross({
+        x: a.x - p.x,
+        y: a.y - p.y
+    }, s) / denominator;
+
+    return {
+        x: p.x + r.x * u,
+        y: p.y + r.y * u
+    };
+}
+
+/*
+   Sutherland-Hodgman polygon clipping.
+   Used to calculate more stable rectangular contact points.
+*/
+
+function clipPolygon(subject, clip) {
+    let output = subject.slice();
+
+    for (let i = 0; i < clip.length; i++) {
+        const a = clip[i];
+        const b = clip[(i + 1) % clip.length];
+
+        const edge = {
+            x: b.x - a.x,
+            y: b.y - a.y
+        };
+
+        const inside = p => cross(edge, {
+            x: p.x - a.x,
+            y: p.y - a.y
+        }) >= -0.00001;
+
+        const input = output;
+        output = [];
+
+        if (!input.length) break;
+
+        let previous = input[input.length - 1];
+
+        for (const current of input) {
+            const currentInside = inside(current);
+            const previousInside = inside(previous);
+
+            if (currentInside) {
+                if (!previousInside) {
+                    output.push(
+                        lineIntersection(previous, current, a, b)
+                    );
+                }
+
+                output.push(current);
+
+            } else if (previousInside) {
+                output.push(
+                    lineIntersection(previous, current, a, b)
+                );
+            }
+
+            previous = current;
+        }
+    }
+
+    return output;
+}
+
+/* ======================== COLLISION DETECTION ============ */
+
+function circleCircle(a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+
+    const distance = Math.hypot(dx, dy);
+    const radii = a.r + b.r;
+
+    if (distance >= radii) return null;
+
+    const n = distance > 0.0001
+        ? { x: dx / distance, y: dy / distance }
+        : { x: 1, y: 0 };
+
+    return {
+        a, b, n,
+        depth: radii - distance,
+        points: [{
+            x: a.x + n.x * (a.r - (radii - distance) / 2),
+            y: a.y + n.y * (a.r - (radii - distance) / 2)
+        }]
+    };
+}
+
+function rectCircle(rect, circle) {
+    const c = Math.cos(rect.angle);
+    const s = Math.sin(rect.angle);
+
+    const dx = circle.x - rect.x;
+    const dy = circle.y - rect.y;
+
+    const lx = dx * c + dy * s;
+    const ly = -dx * s + dy * c;
+
+    const hw = rect.w / 2;
+    const hh = rect.h / 2;
+
+    let qx = clamp(lx, -hw, hw);
+    let qy = clamp(ly, -hh, hh);
+
+    let nx = lx - qx;
+    let ny = ly - qy;
+
+    const distanceSquared = nx * nx + ny * ny;
+
+    if (distanceSquared > circle.r * circle.r) {
+        return null;
+    }
+
+    let penetration;
+
+    if (distanceSquared > 0.000001) {
+        const distance = Math.sqrt(distanceSquared);
+
+        nx /= distance;
+        ny /= distance;
+
+        penetration = circle.r - distance;
+
+    } else {
+        /*
+           Circle center is inside the rectangle.
+           Find the nearest face.
+        */
+
+        const distX = hw - Math.abs(lx);
+        const distY = hh - Math.abs(ly);
+
+        if (distX < distY) {
+            nx = lx >= 0 ? 1 : -1;
+            ny = 0;
+            qx = nx * hw;
+            qy = ly;
+            penetration = circle.r + distX;
+
+        } else {
+            nx = 0;
+            ny = ly >= 0 ? 1 : -1;
+            qx = lx;
+            qy = ny * hh;
+            penetration = circle.r + distY;
+        }
+    }
+
+    return {
+        a: rect,
+        b: circle,
+
+        n: {
+            x: nx * c - ny * s,
+            y: nx * s + ny * c
+        },
+
+        depth: penetration,
+
+        points: [{
+            x: rect.x + qx * c - qy * s,
+            y: rect.y + qx * s + qy * c
+        }]
+    };
+}
+
+/*
+   AABB broad phase + Separating Axis Theorem narrow phase.
+
+   Unlike pure AABB collisions, this handles rotating blocks.
+*/
+
+function rectRect(a, b) {
+    const va = rectangleVertices(a);
+    const vb = rectangleVertices(b);
+
+    const axes = [...rectAxes(a), ...rectAxes(b)];
+
+    let depth = Infinity;
+    let normal = null;
+
+    for (const axis of axes) {
+        const pa = project(va, axis);
+        const pb = project(vb, axis);
+
+        const overlap = Math.min(pa.max, pb.max) -
+                        Math.max(pa.min, pb.min);
+
+        if (overlap <= 0) return null;
+
+        if (overlap < depth) {
+            depth = overlap;
+            normal = { ...axis };
+        }
+    }
+
+    const direction = {
+        x: b.x - a.x,
+        y: b.y - a.y
+    };
+
+    if (dot(direction, normal) < 0) {
+        normal.x *= -1;
+        normal.y *= -1;
+    }
+
+    const intersection = clipPolygon(va, vb);
+
+    const tangent = {
+        x: -normal.y,
+        y: normal.x
+    };
+
+    const pa = project(va, normal);
+    const pb = project(vb, normal);
+
+    const plane = (pa.max + pb.min) / 2;
+
+    let points = [];
+
+    if (intersection.length) {
+        const range = project(intersection, tangent);
+        const span = range.max - range.min;
+
+        const pointAt = value => ({
+            x: normal.x * plane + tangent.x * value,
+            y: normal.y * plane + tangent.y * value
+        });
+
+        if (span > 8) {
+            points = [
+                pointAt(range.min + span * 0.10),
+                pointAt(range.max - span * 0.10)
+            ];
+        } else {
+            points = [
+                pointAt((range.min + range.max) / 2)
+            ];
+        }
+    } else {
+        points = [{
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2
+        }];
+    }
+
+    return {
+        a, b,
+        n: normal,
+        depth,
+        points
+    };
+}
+
+function collide(a, b) {
+    if (!aabbOverlap(getAABB(a), getAABB(b))) {
+        return null;
+    }
+
+    if (a.shape === "circle" && b.shape === "circle") {
+        return circleCircle(a, b);
+    }
+
+    if (a.shape === "rect" && b.shape === "circle") {
+        return rectCircle(a, b);
+    }
+
+    if (a.shape === "circle" && b.shape === "rect") {
+        const contact = rectCircle(b, a);
+
+        if (!contact) return null;
+
+        return {
+            a, b,
+            n: {
+                x: -contact.n.x,
+                y: -contact.n.y
+            },
+            depth: contact.depth,
+            points: contact.points
+        };
+    }
+
+    return rectRect(a, b);
+}
+
+function groundCollision(body) {
+    if (body.shape === "circle") {
+        const penetration = body.y + body.r - GROUND;
+
+        if (penetration <= 0) return null;
+
+        return {
+            a: body,
+            b: null,
+            n: { x: 0, y: 1 },
+            depth: penetration,
+            points: [{
+                x: body.x,
+                y: GROUND
+            }]
+        };
+    }
+
+    const vertices = rectangleVertices(body);
+    const deepest = Math.max(...vertices.map(p => p.y));
+
+    if (deepest <= GROUND) return null;
+
+    const points = vertices
+        .filter(p => deepest - p.y < 1.6)
+        .map(p => ({ x: p.x, y: GROUND }));
+
+    return {
+        a: body,
+        b: null,
+        n: { x: 0, y: 1 },
+        depth: deepest - GROUND,
+        points
+    };
+}
+
+/* ======================== IMPULSE SOLVER ================= */
+
+function velocityAt(body, point) {
+    if (!body) return { x: 0, y: 0 };
+
+    const rx = point.x - body.x;
+    const ry = point.y - body.y;
+
+    return {
+        x: body.vx - body.av * ry,
+        y: body.vy + body.av * rx
+    };
+}
+
+function relativeVelocity(a, b, point) {
+    const va = velocityAt(a, point);
+    const vb = velocityAt(b, point);
+
+    return {
+        x: vb.x - va.x,
+        y: vb.y - va.y
+    };
+}
+
+function effectiveMass(a, b, point, direction) {
+    const ra = {
+        x: point.x - a.x,
+        y: point.y - a.y
+    };
+
+    const rb = b
+        ? {
+            x: point.x - b.x,
+            y: point.y - b.y
+        }
+        : { x: 0, y: 0 };
+
+    const ca = cross(ra, direction);
+    const cb = cross(rb, direction);
+
+    return a.invMass +
+           (b ? b.invMass : 0) +
+           ca * ca * a.invI +
+           (b ? cb * cb * b.invI : 0);
+}
+
+function applyImpulse(body, ix, iy, point) {
+    if (!body) return;
+
+    body.vx += ix * body.invMass;
+    body.vy += iy * body.invMass;
+
+    const rx = point.x - body.x;
+    const ry = point.y - body.y;
+
+    body.av += (rx * iy - ry * ix) * body.invI;
+}
+
+function prepareContact(contact) {
+    const { a, b, n } = contact;
+
+    contact.tangent = {
+        x: -n.y,
+        y: n.x
+    };
+
+    contact.friction = Math.sqrt(
+        a.friction * (b ? b.friction : 0.85)
+    );
+
+    const restitution = Math.min(
+        a.restitution,
+        b ? b.restitution : 0.15
+    );
+
+    contact.impact = 0;
+
+    contact.constraints = contact.points.map(point => {
+        const rv = relativeVelocity(a, b, point);
+        const vn = dot(rv, n);
+
+        contact.impact = Math.max(contact.impact, -vn);
+
+        return {
+            point,
+
+            normalImpulse: 0,
+            tangentImpulse: 0,
+
+            bounce: vn < -2.0 ? -restitution * vn : 0
+        };
+    });
+}
+
+function correctPosition(contact) {
+    const { a, b, n, depth } = contact;
+
+    const total = a.invMass + (b ? b.invMass : 0);
+
+    if (total <= 0) return;
+
+    const correction =
+        Math.max(depth - 0.035, 0) * 0.65 / total;
+
+    a.x -= n.x * correction * a.invMass;
+    a.y -= n.y * correction * a.invMass;
+
+    if (b) {
+        b.x += n.x * correction * b.invMass;
+        b.y += n.y * correction * b.invMass;
+    }
+}
+
+function solveContact(contact) {
+    const { a, b, n, tangent } = contact;
+
+    for (const constraint of contact.constraints) {
+        const point = constraint.point;
+
+        let rv = relativeVelocity(a, b, point);
+        const vn = dot(rv, n);
+
+        const massN = effectiveMass(a, b, point, n);
+
+        let impulse = (constraint.bounce - vn) /
+                      Math.max(massN, 0.000001);
+
+        const oldNormal = constraint.normalImpulse;
+
+        constraint.normalImpulse = Math.max(
+            oldNormal + impulse, 0
+        );
+
+        impulse = constraint.normalImpulse - oldNormal;
+
+        const ix = n.x * impulse;
+        const iy = n.y * impulse;
+
+        applyImpulse(a, -ix, -iy, point);
+        applyImpulse(b, ix, iy, point);
+
+        /* Coulomb friction. */
+
+        rv = relativeVelocity(a, b, point);
+
+        const vt = dot(rv, tangent);
+        const massT = effectiveMass(a, b, point, tangent);
+
+        let jt = -vt / Math.max(massT, 0.000001);
+
+        const maxFriction =
+            contact.friction * constraint.normalImpulse;
+
+        const oldTangent = constraint.tangentImpulse;
+
+        constraint.tangentImpulse = clamp(
+            oldTangent + jt,
+            -maxFriction,
+            maxFriction
+        );
+
+        jt = constraint.tangentImpulse - oldTangent;
+
+        const tx = tangent.x * jt;
+        const ty = tangent.y * jt;
+
+        applyImpulse(a, -tx, -ty, point);
+        applyImpulse(b, tx, ty, point);
+    }
+}
+
+/* ======================== SUPPORT AND TORQUE ============= */
+
+function markSupport(body, point) {
+    if (!body || body.kind !== "block") return;
+
+    body.supported = true;
+    body.supportSum += point.x;
+    body.supportCount++;
+}
+
+function detectSupport(contact) {
+    const { a, b, n } = contact;
+
+    for (const point of contact.points) {
+        if (n.y > 0.55) {
+            markSupport(a, point);
+        }
+
+        if (n.y < -0.55) {
+            markSupport(b, point);
+        }
+    }
+}
+
+function updateSupport(body) {
+    if (body.kind !== "block") return;
+
+    if (body.supported && body.supportCount > 0) {
+        body.lastSupportX =
+            body.supportSum / body.supportCount;
+    }
+
+    if (body.wasSupported && !body.supported) {
+        const offset = body.x - body.lastSupportX;
+
+        if (Math.abs(offset) > 3) {
+            body.av += clamp(
+                offset * 0.0004,
+                -0.02,
+                0.02
+            );
+        }
+    }
+
+    body.wasSupported = body.supported;
+}
+
+/* ======================== DAMAGE ========================= */
+
+function damageMultiplier() {
+    return settings.difficulty === "easy" ? 1.5 : 1;
+}
+
+function applyDamage(body, amount) {
+    if (!body || body.dead || body.kind === "bird") return;
+
+    if (amount <= 0) return;
+
+    body.hp -= amount;
+
+    if (body.hp <= 0) {
+        destroyBody(body);
+    }
+}
+
+function destroyBody(body) {
+    if (body.dead) return;
+
+    body.dead = true;
+
+    if (body.kind === "pig") {
+        game.score += 5000;
+
+        spawnParticles(body.x, body.y, "#85d43c", 20, 4.5);
+        spawnParticles(body.x, body.y, "#d9f9aa", 10, 3);
+
+        addFloatingText(body.x, body.y - 15, "+5000", "#c6ff80");
+
+        sfx("pig");
+
+    } else if (body.kind === "block") {
+        game.score += 500;
+
+        const material = MATERIALS[body.material];
+
+        spawnParticles(
+            body.x, body.y,
+            material.color, 14, 4.5,
+            body.material === "glass" ? "shard" : "square"
+        );
+
+        spawnParticles(
+            body.x, body.y,
+            material.light, 7, 3
+        );
+
+        addFloatingText(body.x, body.y, "+500", "#fff0a6");
+
+        sfx(body.material);
+    }
+}
+
+function calculateDamage(target, source, impact) {
+    if (!target || target.dead || target.kind === "bird") {
+        return 0;
+    }
+
+    if (source && source.kind === "bird") {
+        if (impact < 2.8) return 0;
+
+        return (impact - 2.0) *
+            (target.kind === "pig" ? 7.0 : 6.1) *
+            damageMultiplier();
+    }
+
+    if (!source) {
+        if (impact < 5.2) return 0;
+
+        return (impact - 4.1) *
+            (target.kind === "pig" ? 7.0 : 3.5);
+    }
+
+    if (source.kind === "block") {
+        const threshold = target.kind === "pig" ? 2.8 : 3.7;
+
+        if (impact < threshold) return 0;
+
+        const massFactor = clamp(
+            source.mass / 1.8, 0.55, 2.2
+        );
+
+        return (impact - threshold + 1) *
+            (target.kind === "pig" ? 7.2 : 4.0) *
+            massFactor;
+    }
+
+    if (impact > 6.5) {
+        return (impact - 5) * 2.2;
+    }
+
+    return 0;
+}
+
+function handleImpact(contact) {
+    const { a, b, impact } = contact;
+
+    if (impact < 2.8) return;
+
+    const impactType = b
+        ? [a.kind, b.kind].sort().join("-")
+        : `${a.kind}-ground`;
+
+    const pairKey = b
+        ? `${Math.min(a.id, b.id)}:${Math.max(a.id, b.id)}`
+        : `${a.id}:ground`;
+
+    const key = `${pairKey}:${impactType}`;
+
+    const previous = game.cooldowns.get(key);
+
+    if (
+        previous &&
+        game.clock - previous.lastTime < 7 &&
+        impact < previous.lastImpact * 1.3
+    ) {
+        return;
+    }
+
+    const damageA = calculateDamage(a, b, impact);
+    const damageB = calculateDamage(b, a, impact);
+
+    if (damageA <= 0 && damageB <= 0) return;
+
+    game.cooldowns.set(key, {
+        lastTime: game.clock,
+        lastImpact: impact
+    });
+
+    applyDamage(a, damageA);
+    applyDamage(b, damageB);
+
+    if (settings.graphics === "high" && impact > 8) {
+        const p = contact.points[0];
+        spawnParticles(p.x, p.y, "#fff8d6", 5, 2.5);
+    }
+
+    if (settings.shake && impact > 12) {
+        shakeAmount = Math.max(
+            shakeAmount,
+            Math.min(5, impact * 0.2)
+        );
+    }
+}
+
+/* ======================== PHYSICS STEP =================== */
+
+function physicsStep(allowDamage = true) {
+    if (!game) return;
+
+    game.clock += DT;
+
+    const bodies = game.bodies.filter(body => !body.dead);
+
+    for (const body of bodies) {
+        body.supported = false;
+        body.supportSum = 0;
+        body.supportCount = 0;
+
+        integrateFree(body, DT);
+
+        body.av *= Math.pow(0.997, DT);
+        body.av = clamp(body.av, -0.35, 0.35);
+
+        body.angle += body.av * DT;
+
+        if (Math.abs(body.angle) > TAU * 4) {
+            body.angle %= TAU;
+        }
+    }
+
+    const contacts = [];
+
+    /* Ground contacts. */
+
+    for (const body of bodies) {
+        const contact = groundCollision(body);
+
+        if (contact) contacts.push(contact);
+    }
+
+    /* AABB broad-phase checks. */
+
+    const bounds = bodies.map(getAABB);
+
+    for (let i = 0; i < bodies.length; i++) {
+        for (let j = i + 1; j < bodies.length; j++) {
+            if (!aabbOverlap(bounds[i], bounds[j])) continue;
+
+            const contact = collide(bodies[i], bodies[j]);
+
+            if (contact) contacts.push(contact);
+        }
+    }
+
+    for (const contact of contacts) {
+        prepareContact(contact);
+        detectSupport(contact);
+        correctPosition(contact);
+    }
+
+    /*
+       Multiple sequential impulse iterations provide
+       stable stacking, friction and angular momentum.
+    */
+
+    for (let iteration = 0; iteration < SOLVER_ITERATIONS; iteration++) {
+        for (const contact of contacts) {
+            solveContact(contact);
+        }
+    }
+
+    if (allowDamage) {
+        for (const contact of contacts) {
+            handleImpact(contact);
+        }
+    }
+
+    for (const body of bodies) {
+        if (body.dead) continue;
+
+        updateSupport(body);
+
+        if (body.kind !== "bird") {
+            if (body.x < -250 || body.x > W + 250 || body.y > H + 200) {
+                if (allowDamage) {
+                    destroyBody(body);
+                } else {
+                    body.dead = true;
+                }
+            }
+        }
+    }
+
+    game.bodies = game.bodies.filter(body => !body.dead);
+}
+
+/* ======================== AIMING ========================= */
+
+function getAimPosition() {
+    return drag
+        ? { x: drag.x, y: drag.y }
+        : { x: ANCHOR.x, y: ANCHOR.y };
+}
+
+function getLaunchVelocity(position) {
+    return {
+        x: (ANCHOR.x - position.x) * LAUNCH_POWER,
+        y: (ANCHOR.y - position.y) * LAUNCH_POWER
+    };
+}
+
+function updateDrag(position) {
+    if (!drag) return;
+
+    let dx = position.x - drag.offsetX - ANCHOR.x;
+    let dy = position.y - drag.offsetY - ANCHOR.y;
+
+    /*
+       Keep the aiming interaction on the slingshot's
+       backward side.
+    */
+
+    dx = Math.min(dx, 0);
+
+    const distance = Math.hypot(dx, dy);
+
+    if (distance > MAX_PULL) {
+        dx *= MAX_PULL / distance;
+        dy *= MAX_PULL / distance;
+    }
+
+    drag.x = ANCHOR.x + dx;
+    drag.y = ANCHOR.y + dy;
+}
+
+function launchBird(position) {
+    if (!game || game.phase !== "aim") return;
+
+    if (game.used >= game.definition.birds.length) return;
+
+    const velocity = getLaunchVelocity(position);
+
+    if (length(velocity.x, velocity.y) < 1.8) return;
+
+    const type = currentBirdType();
+
+    const bird = createBird(position.x, position.y, type);
+
+    bird.vx = velocity.x;
+    bird.vy = velocity.y;
+
+    bird.av = velocity.x * 0.002;
+
+    game.bodies.push(bird);
+    game.active = bird;
+
+    game.used++;
+    game.phase = "flight";
+
+    game.shotFrames = 0;
+    game.stillFrames = 0;
+    game.settleFrames = 0;
+
+    spawnParticles(
+        bird.x, bird.y,
+        "#fff4d5", 7, 1.6
+    );
+
+    sfx("launch");
+    updateHUD(true);
+}
+
+/* ======================== SPECIAL ABILITIES ============== */
+
+function activateAbility() {
+    if (!game || screen !== "game") return;
+
+    if (game.phase !== "flight") return;
+
+    const bird = game.active;
+
+    if (!bird || bird.dead || bird.abilityUsed) return;
+
+    if (bird.birdType === "red") return;
+
+    bird.abilityUsed = true;
+
+    if (bird.birdType === "yellow") {
+        const speed = length(bird.vx, bird.vy);
+
+        if (speed < 1) {
+            bird.vx = 18;
+            bird.vy = -1;
+        } else {
+            const boostedSpeed = Math.min(
+                MAX_SPEED, Math.max(19, speed * 1.75)
+            );
+
+            bird.vx = bird.vx / speed * boostedSpeed;
+            bird.vy = bird.vy / speed * boostedSpeed;
+        }
+
+        spawnParticles(
+            bird.x, bird.y, "#ffe76b", 22, 5
+        );
+
+        sfx("boost");
+    }
+
+    if (bird.birdType === "black") {
+        explodeBird(bird);
+    }
+
+    updateHUD(true);
+}
+
+function explodeBird(bird) {
+    const radius = 175;
+
+    const x = bird.x;
+    const y = bird.y;
+
+    spawnParticles(x, y, "#ffe363", 35, 9);
+    spawnParticles(x, y, "#ff9838", 30, 7);
+    spawnParticles(x, y, "#d5d8df", 22, 5);
+
+    if (settings.graphics === "high") {
+        particles.push({
+            x, y,
+            vx: 0,
+            vy: 0,
+            life: 24,
+            maxLife: 24,
+            size: 10,
+            color: "#fff3a8",
+            shape: "ring",
+            rotation: 0,
+            spin: 0
+        });
+    }
+
+    for (const body of game.bodies) {
+        if (body === bird || body.dead) continue;
+
+        const dx = body.x - x;
+        const dy = body.y - y;
+
+        const distance = Math.hypot(dx, dy);
+
+        const bodyRadius = body.shape === "circle"
+            ? body.r
+            : Math.min(body.w, body.h) / 2;
+
+        const edgeDistance = Math.max(0, distance - bodyRadius);
+
+        if (edgeDistance > radius) continue;
+
+        const strength = 1 - edgeDistance / radius;
+
+        const damage = (25 + 125 * strength) *
+                       damageMultiplier();
+
+        applyDamage(body, damage);
+
+        if (!body.dead) {
+            const safeDistance = Math.max(1, distance);
+            const impulse = 12 * strength / Math.sqrt(body.mass);
+
+            body.vx += dx / safeDistance * impulse;
+            body.vy += dy / safeDistance * impulse - strength * 3;
+
+            body.av += clamp(dx * strength * 0.001, -0.16, 0.16);
+        }
+    }
+
+    bird.dead = true;
+
+    if (settings.shake) {
+        shakeAmount = 18;
+    }
+
+    sfx("explode");
+
+    beginSettling();
+}
+
+/* ======================== TURN MANAGEMENT ================ */
+
+function beginSettling() {
+    if (!game) return;
+
+    if (game.active) {
+        game.active.dead = true;
+    }
+
+    game.active = null;
+
+    game.phase = "settle";
+    game.settleFrames = 0;
+
+    updateHUD(true);
+}
+
+function structuresAreStill() {
+    return game.bodies.every(body =>
+        body.dead ||
+        body.kind === "bird" ||
+        (
+            Math.abs(body.vx) < 0.28 &&
+            Math.abs(body.vy) < 0.28 &&
+            Math.abs(body.av) < 0.008
+        )
+    );
+}
+
+function updateGame() {
+    if (!game || screen !== "game") return;
+
+    /*
+       Exactly four movement/collision substeps per
+       fixed 60 Hz simulation frame.
+    */
+
+    for (let i = 0; i < SUBSTEPS; i++) {
+        physicsStep(true);
+    }
+
+    updateParticles();
+
+    shakeAmount *= 0.86;
+
+    if (shakeAmount < 0.1) {
+        shakeAmount = 0;
+    }
+
+    if (livingPigs() === 0) {
+        game.winFrames++;
+
+        if (game.winFrames >= 55) {
+            finishLevel(true);
+            return;
+        }
+
+        updateHUD();
+        return;
+    }
+
+    if (game.phase === "flight") {
+        game.shotFrames++;
+
+        const bird = game.active;
+
+        if (!bird || bird.dead) {
+            beginSettling();
+
+        } else {
+            const speed = length(bird.vx, bird.vy);
+
+            if (speed < 0.70 && game.shotFrames > 30) {
+                game.stillFrames++;
+            } else {
+                game.stillFrames = 0;
+            }
+
+            const outside =
+                bird.x < -180 ||
+                bird.x > W + 180 ||
+                bird.y > H + 200 ||
+                bird.y < -1800;
+
+            if (
+                outside ||
+                game.stillFrames > 48 ||
+                game.shotFrames > 540
+            ) {
+                beginSettling();
+            }
+        }
+
+    } else if (game.phase === "settle") {
+        game.settleFrames++;
+
+        if (
+            (game.settleFrames > 32 && structuresAreStill()) ||
+            game.settleFrames > 180
+        ) {
+            if (game.used >= game.definition.birds.length) {
+                finishLevel(false);
+                return;
+            }
+
+            game.phase = "aim";
+            game.active = null;
+            game.settleFrames = 0;
+        }
+    }
+
+    updateHUD();
+}
+
+/* ======================== SCORE AND STARS ================ */
+
+function calculateStars() {
+    const baseScore = 10000 + game.pigCount * 5000;
+
+    const twoStarScore =
+        baseScore + Math.ceil(game.blockCount * 0.35) * 500;
+
+    const threeStarScore =
+        baseScore + Math.ceil(game.blockCount * 0.70) * 500;
+
+    if (game.score >= threeStarScore) return 3;
+    if (game.score >= twoStarScore) return 2;
+
+    return 1;
+}
+
+function finishLevel(won) {
+    if (!game || screen !== "game") return;
+
+    cancelDrag();
+
+    game.won = won;
+
+    const levelNumber = game.index + 1;
+
+    if (won) {
+        game.score += 10000;
+        game.stars = calculateStars();
+
+        const oldBest = progress.bestScores[levelNumber] || 0;
+
+        game.newBest = game.score > oldBest;
+
+        progress.bestScores[levelNumber] = Math.max(
+            oldBest, game.score
+        );
+
+        progress.stars[levelNumber] = Math.max(
+            progress.stars[levelNumber] || 0,
+            game.stars
+        );
+
+        progress.unlocked = Math.min(
+            LEVELS.length,
+            Math.max(progress.unlocked, levelNumber + 1)
+        );
+
+        saveGame();
+        sfx("win");
+        showScreen("win");
+
+    } else {
+        game.stars = 0;
+
+        progress.bestScores[levelNumber] = Math.max(
+            progress.bestScores[levelNumber] || 0,
+            game.score
+        );
+
+        saveGame();
+        sfx("lose");
+        showScreen("lose");
+    }
+
+    updateHUD(true);
+}
+
+/* ======================== PARTICLES ====================== */
+
+function spawnParticles(
+    x, y, color, count = 12, speed = 4,
+    shape = "circle"
+) {
+    if (settings.graphics !== "high") return;
+
+    for (let i = 0; i < count; i++) {
+        if (particles.length >= 500) break;
+
+        const angle = Math.random() * TAU;
+        const velocity = speed * (0.25 + Math.random() * 0.75);
+        const life = 18 + Math.random() * 35;
+
+        particles.push({
+            x,
+            y,
+
+            vx: Math.cos(angle) * velocity,
+            vy: Math.sin(angle) * velocity - 1.1,
+
+            life,
+            maxLife: life,
+
+            size: 2 + Math.random() * 5,
+
+            color,
+            shape,
+
+            rotation: Math.random() * TAU,
+            spin: (Math.random() - 0.5) * 0.3
+        });
+    }
+}
+
+function addFloatingText(x, y, text, color) {
+    floatingTexts.push({
+        x, y, text, color,
+        life: 55,
+        maxLife: 55
+    });
+}
+
+function updateParticles() {
+    for (const particle of particles) {
+        particle.life--;
+
+        if (particle.shape === "ring") {
+            particle.size += 8;
+            continue;
+        }
+
+        particle.vy += 0.15;
+        particle.vx *= 0.985;
+        particle.vy *= 0.985;
+
+        particle.x += particle.vx;
+        particle.y += particle.vy;
+
+        particle.rotation += particle.spin;
+
+        if (particle.y > GROUND) {
+            particle.y = GROUND;
+            particle.vy *= -0.25;
+            particle.vx *= 0.75;
+        }
+    }
+
+    particles = particles.filter(p => p.life > 0);
+
+    for (const text of floatingTexts) {
+        text.y -= 0.7;
+        text.life--;
+    }
+
+    floatingTexts = floatingTexts.filter(text => text.life > 0);
+}
+
+function drawParticles() {
+    if (settings.graphics !== "high") return;
+
+    for (const p of particles) {
+        ctx.save();
+
+        ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+
+        ctx.fillStyle = p.color;
+
+        if (p.shape === "ring") {
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 6;
+
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size, 0, TAU);
+            ctx.stroke();
+
+        } else if (p.shape === "square") {
+            ctx.fillRect(
+                -p.size / 2, -p.size / 2,
+                p.size, p.size
+            );
+
+        } else if (p.shape === "shard") {
+            ctx.beginPath();
+            ctx.moveTo(0, -p.size);
+            ctx.lineTo(p.size, p.size);
+            ctx.lineTo(-p.size * 0.5, p.size * 0.4);
+            ctx.closePath();
+            ctx.fill();
+
+        } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size, 0, TAU);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+}
+
+function drawFloatingTexts() {
+    ctx.save();
+
+    ctx.font = "900 23px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 4;
+
+    for (const item of floatingTexts) {
+        ctx.globalAlpha = Math.min(1, item.life / 18);
+
+        ctx.strokeStyle = "#243d25";
+        ctx.fillStyle = item.color;
+
+        ctx.strokeText(item.text, item.x, item.y);
+        ctx.fillText(item.text, item.x, item.y);
+    }
+
+    ctx.restore();
+}
+
+/* ======================== DRAWING HELPERS ================ */
+
+function ellipse(x, y, rx, ry, fill, stroke = null, lineWidth = 1) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+
+    if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+    }
+
+    if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+    }
+}
+
+function polygon(points, fill, stroke = null, lineWidth = 1) {
+    ctx.beginPath();
+
+    points.forEach((point, i) => {
+        if (i === 0) {
+            ctx.moveTo(point[0], point[1]);
+        } else {
+            ctx.lineTo(point[0], point[1]);
+        }
+    });
+
+    ctx.closePath();
+
+    if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+    }
+
+    if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+    }
+}
+
+function line(x1, y1, x2, y2, color, width = 2) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.stroke();
+}
+
+/* ======================== BACKGROUND ===================== */
+
+function drawCloud(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    ctx.globalAlpha = 0.8;
+
+    ellipse(-30, 5, 35, 17, "#ffffff");
+    ellipse(0, -7, 30, 25, "#ffffff");
+    ellipse(32, 5, 37, 18, "#ffffff");
+    ellipse(5, 10, 55, 18, "#ffffff");
+
+    ctx.restore();
+}
+
+function drawHills(base, amplitude, frequency, color, shift) {
+    ctx.beginPath();
+    ctx.moveTo(-20, H);
+
+    for (let x = -20; x <= W + 20; x += 8) {
+        const wave =
+            Math.sin((x + shift) * frequency) * amplitude +
+            Math.cos((x + shift) * frequency * 0.53) *
+            amplitude * 0.45;
+
+        ctx.lineTo(x, base + wave);
+    }
+
+    ctx.lineTo(W + 20, H);
+    ctx.closePath();
+
+    ctx.fillStyle = color;
+    ctx.fill();
+}
+
+function drawBackground() {
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
+
+    sky.addColorStop(0, "#58bdf2");
+    sky.addColorStop(0.60, "#a7e4ff");
+    sky.addColorStop(1, "#e5f8db");
+
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    /* Sun. */
+
+    ellipse(935, 93, 45, 45, "#fff4b4");
+
+    const focus = game?.active
+        ? (game.active.x - ANCHOR.x)
+        : 0;
+
+    const cloudOffset = visualTime * 0.07 + focus * 0.025;
+
+    for (let i = 0; i < 5; i++) {
+        const x =
+            ((110 + i * 260 - cloudOffset) % 1300 + 1300) %
+            1300 - 100;
+
+        drawCloud(
+            x,
+            80 + (i % 3) * 42,
+            0.8 + (i % 3) * 0.2
+        );
+    }
+
+    /* Different parallax speeds for distant and near hills. */
+
+    drawHills(410, 67, 0.0052, "#a2d998", focus * 0.025);
+    drawHills(464, 50, 0.0080, "#7cc979", focus * 0.050);
+    drawHills(513, 31, 0.0110, "#55b666", focus * 0.085);
+
+    const earth = ctx.createLinearGradient(0, GROUND, 0, H);
+
+    earth.addColorStop(0, "#aa7440");
+    earth.addColorStop(1, "#69492e");
+
+    ctx.fillStyle = earth;
+    ctx.fillRect(0, GROUND, W, H - GROUND);
+
+    ctx.fillStyle = "#459b27";
+    ctx.fillRect(0, GROUND, W, 16);
+
+    ctx.fillStyle = "#85d646";
+    ctx.fillRect(0, GROUND, W, 6);
+
+    /* Decorative grass and soil texture. */
+
+    for (let i = 0; i < 60; i++) {
+        const x = i * 19 + 4;
+
+        line(
+            x, GROUND + 2,
+            x + 4, GROUND - 3 - (i % 4),
+            "#70bf36", 2
+        );
+    }
+
+    ctx.fillStyle = "#ffffff13";
+
+    for (let i = 0; i < 65; i++) {
+        const x = (i * 137.3) % W;
+        const y = GROUND + 20 + (i * 23.7) % 43;
+
+        ctx.fillRect(x, y, 4 + i % 7, 2);
+    }
+}
+
+/* ======================== SLINGSHOT ====================== */
+
+function woodenBranch(points, width) {
+    ctx.beginPath();
+
+    points.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(p[0], p[1]);
+        else ctx.lineTo(p[0], p[1]);
+    });
+
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    ctx.strokeStyle = "#613918";
+    ctx.lineWidth = width + 5;
+    ctx.stroke();
+
+    ctx.strokeStyle = "#b97738";
+    ctx.lineWidth = width;
+    ctx.stroke();
+
+    ctx.strokeStyle = "#e1a15a";
+    ctx.lineWidth = width * 0.32;
+    ctx.stroke();
+}
+
+function drawSlingshotBack() {
+    woodenBranch([
+        [159, 546],
+        [161, 473],
+        [179, 433],
+        [180, 399]
+    ], 15);
+
+    line(173, 405, 185, 405, "#553226", 12);
+}
+
+function drawSlingshotFront() {
+    woodenBranch([
+        [159, 545],
+        [157, 473],
+        [139, 434],
+        [139, 399]
+    ], 15);
+
+    line(133, 405, 145, 405, "#553226", 12);
+}
+
+function drawBand(x1, y1, x2, y2) {
+    line(x1, y1, x2, y2, "#4d241b", 11);
+    line(x1, y1 - 1, x2, y2 - 1, "#a05d3d", 5);
+}
+
+/* ======================== BIRD ART ======================= */
+
+function drawBird(x, y, type, angle = 0, radius = 19, used = false) {
+    ctx.save();
+
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(radius / 19, radius / 19);
+
+    const color = BIRD_COLORS[type];
+
+    if (settings.graphics === "high") {
+        ctx.shadowColor = "#00000030";
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 3;
+    }
+
+    /* Tail feathers. */
+
+    polygon([
+        [-15, -3], [-29, -12], [-25, 1],
+        [-30, 7], [-15, 8]
+    ], "#303039", "#24242a", 1.5);
+
+    /* Body. */
+
+    if (type === "yellow") {
+        polygon([
+            [-22, 15],
+            [-17, -1],
+            [-8, -24],
+            [5, -19],
+            [23, 13],
+            [14, 19],
+            [-13, 19]
+        ], color, "#946b15", 2.2);
+
+        polygon([
+            [-16, 9],
+            [18, 9],
+            [14, 17],
+            [-12, 18]
+        ], "#fff3ac");
+
+    } else {
+        ellipse(
+            0, 0, 19, 19,
+            color,
+            type === "black" ? "#171c23" : "#902a30",
+            2
+        );
+
+        ellipse(
+            0, 10, 13, 8,
+            type === "black" ? "#747b83" : "#ffe4ba"
+        );
+    }
+
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+
+    /* Top feathers. */
+
+    if (type === "black") {
+        line(-2, -17, 0, -30, "#252b33", 7);
+        ellipse(0, -29, 4, 5, used ? "#777" : "#ffbd3b");
+
+    } else {
+        polygon([
+            [-9, -16],
+            [-14, -27],
+            [-4, -22],
+            [1, -29],
+            [4, -17]
+        ], type === "yellow" ? "#4b3a28" : "#bd3039");
+    }
+
+    /* Eyes. */
+
+    ellipse(0, -5, 7.3, 7.8, "#fffdf5", "#332b25", 1);
+    ellipse(11, -4, 7, 7.5, "#fffdf5", "#332b25", 1);
+
+    ellipse(3, -3, 2.7, 3.2, "#25282e");
+    ellipse(13, -2, 2.6, 3.1, "#25282e");
+
+    ellipse(3.7, -4.2, 0.9, 1.1, "#ffffff");
+    ellipse(13.7, -3.2, 0.9, 1.1, "#ffffff");
+
+    /* Angry eyebrows. */
+
+    line(-7, -13, 6, -8, "#27272c", 4.6);
+    line(8, -8, 18, -12, "#27272c", 4.6);
+
+    /* Beak. */
+
+    polygon([
+        [5, 2],
+        [16, 1],
+        [26, 8],
+        [13, 13],
+        [5, 8]
+    ], "#f7b62d", "#99611f", 1.5);
+
+    line(9, 8, 23, 8, "#a86621", 1.2);
+
+    /* Body highlight. */
+
+    ellipse(
+        -10, -7, 3, 5,
+        type === "black" ? "#ffffff18" : "#ffffff35"
+    );
+
+    ctx.restore();
+}
+
+/* ======================== PIG ART ======================== */
+
+function drawPig(body) {
+    ctx.save();
+
+    ctx.translate(body.x, body.y);
+    ctx.rotate(body.angle);
+    ctx.scale(body.r / 20, body.r / 20);
+
+    const damaged = body.hp < body.maxHP * 0.65;
+    const critical = body.hp < body.maxHP * 0.28;
+
+    const green = critical
+        ? "#73b739"
+        : damaged
+            ? "#83c740"
+            : "#9bd94a";
+
+    if (settings.graphics === "high") {
+        ctx.shadowColor = "#00000025";
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 3;
+    }
+
+    ellipse(-12, -17, 7, 8, green, "#487925", 2);
+    ellipse(12, -17, 7, 8, green, "#487925", 2);
+
+    ellipse(-12, -18, 3.5, 4, "#70ad38");
+    ellipse(12, -18, 3.5, 4, "#70ad38");
+
+    ellipse(0, 0, 20, 19, green, "#4e8028", 2);
+
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+
+    ellipse(-8, -7, 6.5, 7, "#ffffff", "#5a8c32", 1);
+    ellipse(8, -7, 6.5, 7, "#ffffff", "#5a8c32", 1);
+
+    ellipse(-6, -5, 2.5, 3, "#232a24");
+    ellipse(6, -5, 2.5, 3, "#232a24");
+
+    ellipse(0, 5, 13, 8.5, "#b8ec77", "#619a36", 1.6);
+
+    ellipse(-4.7, 5, 2.6, 3.2, "#568c35");
+    ellipse(4.7, 5, 2.6, 3.2, "#568c35");
+
+    ctx.beginPath();
+    ctx.arc(0, 9, 7, 0.3, Math.PI - 0.3);
+    ctx.strokeStyle = "#4e812d";
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+
+    ellipse(-11, 2, 3, 2.5, "#d5f5a355");
+
+    /* Cartoon damage marks. */
+
+    if (damaged) {
+        line(-17, -5, -12, -2, "#51732e", 2);
+        line(-12, -2, -16, 3, "#51732e", 2);
+        line(-16, 3, -10, 7, "#51732e", 2);
+    }
+
+    if (critical) {
+        line(14, -13, 10, -9, "#51732e", 2);
+        line(10, -9, 15, -5, "#51732e", 2);
+
+        line(-10, -7, -3, -7, "#477129", 2.4);
+    }
+
+    ctx.restore();
+
+    if (body.hp < body.maxHP) {
+        const width = 30;
+        const ratio = clamp(body.hp / body.maxHP, 0, 1);
+
+        ctx.fillStyle = "#26382580";
+        ctx.fillRect(body.x - width / 2, body.y - body.r - 13, width, 4);
+
+        ctx.fillStyle = ratio > 0.5 ? "#8bdd43" : "#f7c84a";
+
+        ctx.fillRect(
+            body.x - width / 2,
+            body.y - body.r - 13,
+            width * ratio,
+            4
+        );
+    }
+}
+
+/* ======================== BLOCK ART ====================== */
+
+function drawBlock(body) {
+    const m = MATERIALS[body.material];
+
+    ctx.save();
+    ctx.translate(body.x, body.y);
+    ctx.rotate(body.angle);
+
+    const hw = body.w / 2;
+    const hh = body.h / 2;
+
+    if (settings.graphics === "high") {
+        ctx.shadowColor = "#00000028";
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 3;
+    }
+
+    ctx.fillStyle = m.color;
+    ctx.fillRect(-hw, -hh, body.w, body.h);
+
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+
+    ctx.strokeStyle = m.dark;
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(-hw + 1, -hh + 1, body.w - 2, body.h - 2);
+
+    ctx.strokeStyle = m.light;
+    ctx.lineWidth = 1.7;
+    ctx.strokeRect(-hw + 4, -hh + 4, body.w - 8, body.h - 8);
+
+    if (body.material === "wood") {
+        if (body.w > body.h) {
+            line(-hw + 8, -3, hw - 8, -3, "#a16b37", 1.3);
+            line(-hw + 8, 4, hw - 8, 4, "#e8b577", 1.3);
+
+        } else {
+            line(-3, -hh + 8, -3, hh - 8, "#a16b37", 1.3);
+            line(4, -hh + 8, 4, hh - 8, "#e8b577", 1.3);
+        }
+
+        ellipse(-hw + 6, -hh + 6, 1.8, 1.8, "#80552d");
+        ellipse(hw - 6, hh - 6, 1.8, 1.8, "#80552d");
+
+    } else if (body.material === "glass") {
+        ctx.save();
+
+        ctx.beginPath();
+        ctx.rect(-hw + 3, -hh + 3, body.w - 6, body.h - 6);
+        ctx.clip();
+
+        line(
+            -hw + 5, hh - 8,
+            hw - 3, -hh + 8,
+            "#ffffffaa", 4
+        );
+
+        line(
+            -hw + 11, hh - 3,
+            hw + 4, -hh + 12,
+            "#ffffff60", 2
+        );
+
+        ctx.restore();
+
+    } else {
+        line(
+            -hw + 5, -hh + 6,
+            hw - 5, -hh + 6,
+            "#c3ccd1", 2
+        );
+
+        line(
+            -hw + 6, hh - 6,
+            hw - 6, hh - 6,
+            "#68747b", 2
+        );
+
+        ellipse(-hw + 7, -hh + 8, 2, 2, "#6a757d");
+        ellipse(hw - 7, hh - 8, 2, 2, "#6a757d");
+    }
+
+    const ratio = body.hp / body.maxHP;
+
+    if (ratio < 0.72) {
+        const crack = body.material === "glass"
+            ? "#effcff"
+            : m.dark;
+
+        line(-hw * 0.55, -hh, -hw * 0.2, -hh * 0.2, crack, 1.8);
+
+        line(
+            -hw * 0.2, -hh * 0.2,
+            hw * 0.35, hh * 0.15,
+            crack, 1.8
+        );
+
+        line(
+            hw * 0.35, hh * 0.15,
+            -hw * 0.15, hh,
+            crack, 1.8
+        );
+    }
+
+    if (ratio < 0.35) {
+        line(
+            -hw, hh * 0.35,
+            0, -hh * 0.1,
+            m.dark, 2
+        );
+
+        line(
+            0, -hh * 0.1,
+            hw, -hh * 0.5,
+            m.dark, 2
+        );
+    }
+
+    ctx.restore();
+}
+
+/* ======================== TRAJECTORY PREVIEW ============= */
+
+function drawTrajectory() {
+    if (!game || !drag || game.phase !== "aim") return;
+
+    const position = getAimPosition();
+    const velocity = getLaunchVelocity(position);
+
+    if (length(velocity.x, velocity.y) < 1.8) return;
+
+    const type = currentBirdType();
+
+    const probe = {
+        shape: "circle",
+        x: position.x,
+        y: position.y,
+        vx: velocity.x,
+        vy: velocity.y,
+        r: type === "black" ? 22 : 19
+    };
+
+    const maxSteps = 120 * SUBSTEPS;
+
+    ctx.save();
+
+    for (let step = 1; step <= maxSteps; step++) {
+        /*
+           No fake parabola:
+           same gravity, drag, speed limit and substep
+           integration as an actual launched bird.
+        */
+
+        integrateFree(probe, DT);
+
+        if (probe.y + probe.r >= GROUND) break;
+        if (probe.x > W + 30 || probe.x < -30) break;
+
+        /*
+           Stop the preview at the first predicted collision
+           with the structure's current position.
+        */
+
+        let hit = false;
+
+        for (const body of game.bodies) {
+            if (body.dead || body.kind === "bird") continue;
+
+            if (collide(probe, body)) {
+                hit = true;
+                break;
+            }
+        }
+
+        if (hit) break;
+
+        if (step % (4 * SUBSTEPS) === 0) {
+            const opacity = Math.max(
+                0.25, 0.95 - step / maxSteps * 0.7
+            );
+
+            ctx.globalAlpha = opacity;
+
+            ellipse(
+                probe.x,
+                probe.y,
+                4.2,
+                4.2,
+                "#ffffff",
+                "#385d4f55",
+                1
+            );
+        }
+    }
+
+    ctx.restore();
+}
+
+/* ======================== MAIN RENDERER ================== */
+
+function drawScene() {
+    ctx.setTransform(
+        canvas.width / W, 0,
+        0, canvas.height / H,
+        0, 0
+    );
+
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.save();
+
+    drawBackground();
+
+    if (settings.shake && shakeAmount > 0) {
+        ctx.translate(
+            (Math.random() - 0.5) * shakeAmount,
+            (Math.random() - 0.5) * shakeAmount
+        );
+    }
+
+    /* Slingshot rear branch and rubber band. */
+
+    drawSlingshotBack();
+
+    let held = null;
+
+    if (!game || game.phase === "aim") {
+        held = getAimPosition();
+
+        drawBand(180, 405, held.x, held.y);
+
+        drawTrajectory();
+    } else {
+        drawBand(180, 405, 139, 405);
+    }
+
+    if (game) {
+        for (const body of game.bodies) {
+            if (body.dead || body.kind !== "block") continue;
+
+            drawBlock(body);
+        }
+
+        for (const body of game.bodies) {
+            if (body.dead || body.kind !== "pig") continue;
+
+            drawPig(body);
+        }
+
+        for (const body of game.bodies) {
+            if (body.dead || body.kind !== "bird") continue;
+
+            drawBird(
+                body.x,
+                body.y,
+                body.birdType,
+                body.angle,
+                body.r,
+                body.abilityUsed
+            );
+        }
+
+        /* Birds waiting for their turns. */
+
+        const queueStart = game.phase === "aim"
+            ? game.used + 1
+            : game.used;
+
+        let queueIndex = 0;
+
+        for (let i = queueStart; i < game.definition.birds.length; i++) {
+            const type = game.definition.birds[i];
+
+            drawBird(
+                54 + queueIndex * 46,
+                GROUND - 17,
+                type,
+                0,
+                16
+            );
+
+            queueIndex++;
+        }
+    }
+
+    if (held) {
+        const type = game ? currentBirdType() : "red";
+
+        drawBird(
+            held.x,
+            held.y,
+            type,
+            0,
+            type === "black" ? 22 : 19
+        );
+    }
+
+    drawSlingshotFront();
+
+    if (held) {
+        drawBand(139, 405, held.x - 5, held.y + 3);
+    }
+
+    drawParticles();
+    drawFloatingTexts();
+
+    ctx.restore();
+}
+
+/* ======================== POINTER INPUT ================== */
+
+function pointerPosition(event) {
+    const rect = canvas.getBoundingClientRect();
+
+    return {
+        x: (event.clientX - rect.left) * W / rect.width,
+        y: (event.clientY - rect.top) * H / rect.height
+    };
+}
+
+function cancelDrag() {
+    if (drag) {
+        const id = drag.pointerId;
+
+        drag = null;
+
+        try {
+            if (canvas.hasPointerCapture(id)) {
+                canvas.releasePointerCapture(id);
+            }
+        } catch (error) {
+            /* Capture may already have been released. */
+        }
+    }
+}
+
+canvas.addEventListener("pointerdown", event => {
+    if (!game || screen !== "game") return;
+
+    if (event.pointerType === "mouse" && event.button !== 0) {
+        return;
+    }
+
+    event.preventDefault();
+
+    if (game.phase === "flight") {
+        activateAbility();
+        return;
+    }
+
+    if (game.phase !== "aim" || drag) return;
+
+    if (game.used >= game.definition.birds.length) return;
+    if (livingPigs() === 0) return;
+
+    const point = pointerPosition(event);
+
+    const distance = length(
+        point.x - ANCHOR.x,
+        point.y - ANCHOR.y
+    );
+
+    /*
+       Generous hit area makes grabbing the bird easier
+       on small touchscreens.
+    */
+
+    if (distance > 47) return;
+
+    drag = {
+        pointerId: event.pointerId,
+
+        x: ANCHOR.x,
+        y: ANCHOR.y,
+
+        offsetX: point.x - ANCHOR.x,
+        offsetY: point.y - ANCHOR.y
+    };
+
+    try {
+        canvas.setPointerCapture(event.pointerId);
+    } catch (error) {
+        /* Pointer capture is optional. */
+    }
+});
+
+canvas.addEventListener("pointermove", event => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    event.preventDefault();
+
+    updateDrag(pointerPosition(event));
+});
+
+canvas.addEventListener("pointerup", event => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    event.preventDefault();
+
+    updateDrag(pointerPosition(event));
+
+    const position = {
+        x: drag.x,
+        y: drag.y
+    };
+
+    cancelDrag();
+
+    if (screen === "game") {
+        launchBird(position);
+    }
+});
+
+canvas.addEventListener("pointercancel", event => {
+    if (drag && drag.pointerId === event.pointerId) {
+        cancelDrag();
+    }
+});
+
+canvas.addEventListener("lostpointercapture", event => {
+    if (drag && drag.pointerId === event.pointerId) {
+        drag = null;
+    }
+});
+
+canvas.addEventListener("contextmenu", event => {
+    event.preventDefault();
+});
+
+/* ======================== KEYBOARD INPUT ================= */
+
+document.addEventListener("keydown", event => {
+    if (event.repeat) return;
+
+    const key = event.key.toLowerCase();
+
+    if (key === "p" || key === "escape") {
+        if (screen === "game") {
+            event.preventDefault();
+            pauseGame();
+
+        } else if (screen === "pause") {
+            event.preventDefault();
+            showScreen("game");
+
+        } else if (key === "escape" && screen === "settings") {
+            showScreen(settingsReturn);
+
+        } else if (
+            key === "escape" &&
+            ["levels", "help", "win", "lose"].includes(screen)
+        ) {
+            goMain();
+        }
+    }
+
+    if (event.code === "Space" && screen === "game") {
+        event.preventDefault();
+
+        activateAbility();
+    }
+});
+
+document.getElementById("pauseBtn").addEventListener("click", pauseGame);
+abilityBtn.addEventListener("click", activateAbility);
+
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden && screen === "game") {
+        pauseGame();
+    }
+});
+
+/* ======================== HUD ============================ */
+
+function updateHUD(force = false) {
+    if (!game) return;
+
+    let hint = "";
+    let abilityText = t("ability");
+    let abilityEnabled = false;
+
+    if (livingPigs() === 0) {
+        hint = t("victoryHint");
+
+    } else if (game.phase === "aim") {
+        hint = t("aimHint");
+
+        if (window.innerHeight > window.innerWidth) {
+            hint += " " + t("rotateHint");
+        }
+
+        const type = currentBirdType();
+
+        abilityText = type === "yellow"
+            ? t("boost")
+            : type === "black"
+                ? t("explode")
+                : t("normalBird");
+
+    } else if (game.phase === "settle") {
+        hint = t("settleHint");
+
+    } else {
+        const bird = game.active;
+
+        if (bird) {
+            if (bird.birdType === "yellow") {
+                hint = bird.abilityUsed ? t("redHint") : t("yellowHint");
+                abilityText = bird.abilityUsed
+                    ? t("abilityUsed")
+                    : t("boost");
+
+                abilityEnabled = !bird.abilityUsed && !bird.dead;
+
+                if (bird.abilityUsed) {
+                    hint = t("abilityUsed");
+                }
+
+            } else if (bird.birdType === "black") {
+                hint = t("blackHint");
+
+                abilityText = bird.abilityUsed
+                    ? t("abilityUsed")
+                    : t("explode");
+
+                abilityEnabled = !bird.abilityUsed && !bird.dead;
+
+            } else {
+                hint = t("redHint");
+                abilityText = t("normalBird");
+            }
+        }
+    }
+
+    const key = [
+        game.index,
+        game.score,
+        game.used,
+        livingPigs(),
+        hint,
+        abilityText,
+        abilityEnabled,
+        settings.language
+    ].join("|");
+
+    if (!force && key === lastHudKey) return;
+
+    lastHudKey = key;
+
+    document.getElementById("levelLabel").textContent = t("level");
+    document.getElementById("scoreLabel").textContent = t("score");
+    document.getElementById("birdsLabel").textContent = t("birds");
+    document.getElementById("pigsLabel").textContent = t("pigs");
+
+    document.getElementById("levelValue").textContent = game.index + 1;
+    document.getElementById("scoreValue").textContent = formatScore(game.score);
+    document.getElementById("pigsValue").textContent = livingPigs();
+
+    document.getElementById("hint").textContent = hint;
+
+    document.getElementById("pauseBtn").setAttribute(
+        "aria-label", t("pause")
+    );
+
+    document.getElementById("pauseBtn").title = t("pause");
+
+    abilityBtn.textContent = abilityText;
+    abilityBtn.disabled = !abilityEnabled;
+
+    const inventory = document.getElementById("birdInventory");
+
+    inventory.replaceChildren();
+
+    game.definition.birds.forEach((type, index) => {
+        const icon = document.createElement("span");
+
+        icon.className =
+            "bird-dot " + type + (index < game.used ? " used" : "");
+
+        icon.title = t(type);
+
+        inventory.appendChild(icon);
+    });
+
+    inventory.setAttribute(
+        "aria-label",
+        `${t("birds")}: ${game.definition.birds.length - game.used}`
+    );
+}
+
+/* ======================== MENUS ========================== */
+
+function makeElement(tag, className, text = "") {
+    const el = document.createElement(tag);
+
+    if (className) el.className = className;
+    if (text) el.textContent = text;
+
+    return el;
+}
+
+function addHeading(text) {
+    panel.appendChild(makeElement("h2", "", text));
+}
+
+function menuButton(text, action, className = "", disabled = false) {
+    const button = makeElement(
+        "button",
+        "menu-button " + className,
+        text
+    );
+
+    button.disabled = disabled;
+
+    button.addEventListener("click", () => {
+        initAudio();
+        sfx("click");
+
+        action();
+    });
+
+    panel.appendChild(button);
+
+    return button;
+}
+
+function smallText(text) {
+    panel.appendChild(makeElement("p", "small-text", text));
+}
+
+function showScreen(name) {
+    screen = name;
+
+    document.documentElement.lang = settings.language;
+    document.title = t("title");
+
+    const gameVisible = !!game;
+
+    hud.hidden = !gameVisible;
+    bottomBar.hidden = !gameVisible;
+
+    overlay.hidden = name === "game";
+
+    if (name !== "game") {
+        renderMenu();
+    }
+
+    if (game) {
+        updateHUD(true);
+    }
+}
+
+function goMain() {
+    cancelDrag();
+
+    game = null;
+    particles = [];
+    floatingTexts = [];
+    shakeAmount = 0;
+
+    showScreen("main");
+}
+
+function pauseGame() {
+    if (!game || screen !== "game") return;
+
+    cancelDrag();
+    showScreen("pause");
+}
+
+function openSettings(returnScreen) {
+    settingsReturn = returnScreen;
+    showScreen("settings");
+}
+
+function renderMenu() {
+    panel.replaceChildren();
+
+    switch (screen) {
+        case "main":
+            renderMainMenu();
+            break;
+
+        case "levels":
+            renderLevelSelect();
+            break;
+
+        case "settings":
+            renderSettings();
+            break;
+
+        case "help":
+            renderHelp();
+            break;
+
+        case "pause":
+            renderPause();
+            break;
+
+        case "win":
+        case "lose":
+            renderResult();
+            break;
+    }
+}
+
+function renderMainMenu() {
+    panel.appendChild(makeElement("div", "logo", t("title")));
+    panel.appendChild(makeElement("div", "subtitle", t("subtitle")));
+
+    menuButton(t("play"), () => {
+        /*
+           Continue at the latest unlocked level.
+           Completed levels remain available in Levels.
+        */
+        startLevel(progress.unlocked - 1);
+    }, "primary");
+
+    menuButton(t("levels"), () => showScreen("levels"));
+    menuButton(t("settings"), () => openSettings("main"));
+    menuButton(t("how"), () => showScreen("help"));
+
+    if (!storageAvailable) {
+        smallText(t("storageUnavailable"));
+    }
+}
+
+function starsText(count) {
+    return "★".repeat(count) + "☆".repeat(3 - count);
+}
+
+function renderLevelSelect() {
+    addHeading(t("levels"));
+
+    smallText(t("winCondition"));
+
+    const grid = makeElement("div", "level-grid");
+
+    LEVELS.forEach((level, index) => {
+        const number = index + 1;
+        const locked = number > progress.unlocked;
+
+        const card = makeElement("button", "level-card");
+
+        card.disabled = locked;
+
+        card.appendChild(makeElement(
+            "span", "level-number", locked ? "🔒" : String(number)
+        ));
+
+        card.appendChild(makeElement(
+            "span",
+            "level-name",
+            locked ? t("locked") : t(level.name)
+        ));
+
+        const stars = makeElement(
+            "div",
+            "level-stars",
+            starsText(progress.stars[number] || 0)
+        );
+
+        card.appendChild(stars);
+
+        if (!locked) {
+            card.title =
+                t("best") + ": " +
+                formatScore(progress.bestScores[number] || 0);
+
+            card.addEventListener("click", () => {
+                sfx("click");
+                startLevel(index);
+            });
+        }
+
+        grid.appendChild(card);
+    });
+
+    panel.appendChild(grid);
+
+    menuButton(t("back"), goMain);
+}
+
+function addToggle(key, label) {
+    const row = makeElement("div", "setting-row");
+
+    row.appendChild(makeElement("span", "", t(label)));
+
+    const button = makeElement(
+        "button",
+        "toggle" + (settings[key] ? " on" : ""),
+        settings[key] ? t("on") : t("off")
+    );
+
+    button.setAttribute("role", "switch");
+    button.setAttribute("aria-checked", String(settings[key]));
+    button.setAttribute("aria-label", t(label));
+
+    button.addEventListener("click", () => {
+        settings[key] = !settings[key];
+
+        applyAudioSettings();
+
+        if (key === "shake" && !settings.shake) {
+            shakeAmount = 0;
+        }
+
+        saveGame();
+        sfx("click");
+        renderSettings();
+    });
+
+    row.appendChild(button);
+    panel.appendChild(row);
+}
+
+function addSelect(key, label, options) {
+    const row = makeElement("div", "setting-row");
+
+    row.appendChild(makeElement("span", "", t(label)));
+
+    const select = document.createElement("select");
+
+    select.setAttribute("aria-label", t(label));
+
+    for (const option of options) {
+        const el = document.createElement("option");
+
+        el.value = option.value;
+        el.textContent = option.text;
+
+        select.appendChild(el);
+    }
+
+    select.value = settings[key];
+
+    select.addEventListener("change", () => {
+        settings[key] = select.value;
+
+        if (key === "difficulty") {
+            updateDifficulty();
+        }
+
+        if (key === "graphics") {
+            if (settings.graphics === "low") {
+                particles = [];
+            }
+
+            resizeCanvas();
+        }
+
+        saveGame();
+
+        document.documentElement.lang = settings.language;
+        document.title = t("title");
+
+        lastHudKey = "";
+
+        renderSettings();
+        updateHUD(true);
+    });
+
+    row.appendChild(select);
+    panel.appendChild(row);
+}
+
+function updateDifficulty() {
+    if (!game) return;
+
+    const newMaxHP = settings.difficulty === "hard"
+        ? 67.5
+        : 45;
+
+    for (const body of game.bodies) {
+        if (body.kind !== "pig" || body.dead) continue;
+
+        /*
+           Preserve percentage of health when difficulty
+           changes during a paused level.
+        */
+
+        const ratio = body.hp / body.maxHP;
+
+        body.maxHP = newMaxHP;
+        body.hp = newMaxHP * ratio;
+    }
+}
+
+function renderSettings() {
+    panel.replaceChildren();
+
+    addHeading(t("settings"));
+
+    addToggle("sound", "sound");
+    addToggle("music", "music");
+
+    addSelect("difficulty", "difficulty", [
+        { value: "easy", text: t("easy") },
+        { value: "normal", text: t("normal") },
+        { value: "hard", text: t("hard") }
+    ]);
+
+    addSelect("graphics", "graphics", [
+        { value: "high", text: t("high") },
+        { value: "low", text: t("low") }
+    ]);
+
+    addSelect("language", "language", [
+        { value: "en", text: "English" },
+        { value: "es", text: "Español" }
+    ]);
+
+    addToggle("shake", "shake");
+
+    smallText(t("difficultyInfo"));
+
+    if (!storageAvailable) {
+        smallText(t("storageUnavailable"));
+    }
+
+    menuButton(t("reset"), resetProgress, "danger");
+    menuButton(t("back"), () => showScreen(settingsReturn));
+}
+
+function renderHelp() {
+    addHeading(t("how"));
+
+    const sections = [
+        ["helpAim", "helpAimText"],
+        ["helpRed", "helpRedText"],
+        ["helpYellow", "helpYellowText"],
+        ["helpBlack", "helpBlackText"],
+        ["helpBlocks", "helpBlocksText"],
+        ["helpScore", "helpScoreText"],
+        ["helpControls", "helpControlsText"]
+    ];
+
+    for (const [heading, description] of sections) {
+        const item = makeElement("div", "help-item");
+
+        item.appendChild(makeElement("strong", "", t(heading)));
+
+        item.appendChild(
+            document.createTextNode(" — " + t(description))
+        );
+
+        panel.appendChild(item);
+    }
+
+    smallText(t("winCondition"));
+
+    menuButton(t("back"), goMain);
+}
+
+function renderPause() {
+    addHeading(t("paused"));
+
+    smallText(
+        t("level") + " " +
+        (game.index + 1) + " — " +
+        t(game.definition.name)
+    );
+
+    menuButton(t("resume"), () => showScreen("game"), "primary");
+
+    menuButton(t("restart"), () => startLevel(game.index));
+
+    menuButton(t("settings"), () => openSettings("pause"));
+
+    menuButton(t("main"), goMain);
+}
+
+function renderResult() {
+    const won = game.won;
+
+    addHeading(t(won ? "win" : "lose"));
+
+    panel.appendChild(makeElement(
+        "div",
+        "result-stars",
+        starsText(game.stars)
+    ));
+
+    panel.appendChild(makeElement(
+        "div",
+        "hud-label",
+        t("score")
+    ));
+
+    panel.appendChild(makeElement(
+        "div",
+        "result-score",
+        formatScore(game.score)
+    ));
+
+    if (won) {
+        smallText(t("bonus") + ": +10,000");
+
+        if (game.newBest) {
+            smallText(t("newBest"));
+        }
+
+        if (game.index < LEVELS.length - 1) {
+            menuButton(t("next"), () => {
+                startLevel(game.index + 1);
+            }, "primary");
+
+        } else {
+            smallText(t("allComplete"));
+
+            menuButton(t("levels"), () => {
+                game = null;
+                showScreen("levels");
+            }, "primary");
+        }
+    }
+
+    menuButton(
+        t("retry"),
+        () => startLevel(game.index),
+        won ? "" : "primary"
+    );
+
+    menuButton(t("main"), goMain);
+}
+
+/* ======================== DISPLAY QUALITY ================ */
+
+function resizeCanvas() {
+    const deviceRatio = window.devicePixelRatio || 1;
+
+    /*
+       Keep the physics coordinates fixed while adapting
+       the backing resolution to the device.
+    */
+
+    const ratio = settings.graphics === "high"
+        ? Math.min(2, Math.max(1, deviceRatio))
+        : 1;
+
+    canvas.width = Math.round(W * ratio);
+    canvas.height = Math.round(H * ratio);
+
+    ctx.imageSmoothingEnabled = true;
+}
+
+window.addEventListener("resize", () => {
+    resizeCanvas();
+
+    cancelDrag();
+    updateHUD(true);
+});
+
+/* ======================== FIXED TIMESTEP LOOP ============ */
+
+let previousTime = performance.now();
+let accumulator = 0;
+
+function animationLoop(now) {
+    /*
+       Physics always runs at 60 simulation frames/second,
+       regardless of whether the screen is 60, 90 or 120 Hz.
+
+       The accumulator is capped to avoid a spiral of death
+       after tab switching or temporary performance drops.
+    */
+
+    const elapsed = Math.min(100, now - previousTime);
+
+    previousTime = now;
+
+    visualTime += elapsed / FRAME_TIME;
+
+    if (screen === "game") {
+        accumulator += elapsed;
+
+        let steps = 0;
+
+        while (accumulator >= FRAME_TIME && steps < 6) {
+            updateGame();
+
+            accumulator -= FRAME_TIME;
+            steps++;
+
+            if (screen !== "game") {
+                accumulator = 0;
+                break;
+            }
+        }
+
+        if (steps >= 6) {
+            accumulator = Math.min(accumulator, FRAME_TIME);
+        }
+
+    } else {
+        accumulator = 0;
+    }
+
+    drawScene();
+
+    requestAnimationFrame(animationLoop);
+}
+
+/* ======================== INITIALIZATION ================= */
+
+resizeCanvas();
+
+document.documentElement.lang = settings.language;
+
+showScreen("main");
+
+requestAnimationFrame(animationLoop);
+
+/* =========================================================
+   END OF GAME ENGINE
+   ========================================================= */
+
+</script>
+
+<!--
+
+=============================================================
+                    FEATURES CHECKLIST
+=============================================================
+
+[✓] 1. TRAJECTORY MATCHES REAL PHYSICS
+    - Shared integrateFree() function.
+    - Gravity: 0.4 per simulation frame.
+    - Air drag: 0.999.
+    - Four collision/movement substeps per frame.
+    - Trajectory stops at the first predicted collision
+      against the current structure geometry.
+
+[✓] 2. SETTINGS AND PROGRESS PERSIST AFTER RELOAD
+    - localStorage save and load.
+    - Sound FX toggle.
+    - Music toggle.
+    - Easy / Normal / Hard difficulty.
+    - High / Low graphics quality.
+    - English / Spanish interface.
+    - Screen shake toggle.
+    - Reset Progress button.
+    - Level unlocks, stars and high scores are saved.
+
+[✓] 3. ALL THREE BIRD BEHAVIORS IMPLEMENTED
+    - Red: normal impact-based gameplay.
+    - Yellow: one-time mid-flight speed boost.
+    - Black: one-time mid-flight area explosion.
+
+[✓] 4. THREE COMPLETE LEVELS IMPLEMENTED
+    - Level 1: Forest Fort.
+    - Level 2: Double Trouble.
+    - Level 3: Stone Fortress.
+    - Progressive unlocking.
+    - Increasing structural difficulty.
+    - Three birds per level.
+    - Win and lose conditions.
+    - Score-based star ratings.
+
+[✓] 5. DESKTOP AND TOUCH INPUT IMPLEMENTED
+    - Mouse and touchscreen pointer events.
+    - Pointer capture.
+    - Responsive Canvas.
+    - Drag-to-aim controls.
+    - Tap-to-activate abilities.
+    - Keyboard pause and ability shortcuts.
+
+ADDITIONAL FEATURES:
+
+[✓] Custom rigid-body physics engine.
+[✓] AABB broad-phase collision detection.
+[✓] Separating Axis Theorem rectangle collisions.
+[✓] Circle-to-circle and circle-to-rectangle collisions.
+[✓] Angular velocity, torque and rotational inertia.
+[✓] Sequential impulse collision resolution.
+[✓] Friction and restitution.
+[✓] Support-loss tipping.
+[✓] Destructible wood, glass and stone.
+[✓] Impact-based damage.
+[✓] Pig health and visible damage states.
+[✓] Particle effects.
+[✓] Floating score indicators.
+[✓] Procedural background with parallax layers.
+[✓] Code-drawn characters.
+[✓] Synthesized WebAudio soundtrack and sound effects.
+[✓] Main menu, level selection, settings and instructions.
+[✓] Pause, restart, retry and next-level controls.
+[✓] Fixed 60 Hz physics simulation.
+[✓] Automatic pause when the page becomes hidden.
+[✓] No external images.
+[✓] No external audio files.
+[✓] No external libraries.
+[✓] No CDN.
+[✓] No network dependency.
+[✓] Everything contained in ONE HTML file.
+
+IMPLEMENTATION NOTES:
+
+- Checklist confirms implemented functionality in this source.
+- Interactive browser/device testing was not performed here.
+- Persistent saves require browser permission for localStorage.
+- WebAudio starts after the first user interaction.
+- Actual rendering FPS depends on device performance.
+- The trajectory predicts free flight until the first collision;
+  it does not predict future movement of dynamic structures.
+- The physics engine uses an arcade-style rigid-body approximation
+  rather than a full commercial physics engine.
+
+=============================================================
+
+-->
+
+</body>
+</html>
